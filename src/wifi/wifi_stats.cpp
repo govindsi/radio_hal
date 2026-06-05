@@ -55,7 +55,7 @@ static int wifi_get_driver_version(struct wifi_softc *sc, int index)
 	}
 
 	memset(dir, 0,  64);
-	snprintf(dir, 64, "%s", "sys/kernel/debug/brcmfmac/");
+	snprintf(dir, 64, "%s", "/sys/kernel/debug/brcmfmac/");
 	ret = stat(dir, &stats);
 
 	if (!ret)
