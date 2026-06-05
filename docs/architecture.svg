@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 620" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <style>
+      .title { font-size: 20px; font-weight: 700; fill: #1a1a2e; }
+      .label { font-size: 13px; font-weight: 600; fill: #1a1a2e; }
+      .text  { font-size: 11px; fill: #333; }
+      .small { font-size: 10px; fill: #555; }
+      .box   { stroke: #4a5568; stroke-width: 1.5; rx: 8; }
+      .arrow { stroke: #718096; stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#718096"/>
+    </marker>
+  </defs>
+
+  <text x="460" y="32" text-anchor="middle" class="title">radio_hal Architecture</text>
+
+  <!-- Application layer -->
+  <rect x="40" y="55" width="840" height="72" class="box" fill="#ebf8ff"/>
+  <text x="60" y="78" class="label">Application</text>
+  <rect x="80" y="90" width="180" height="28" class="box" fill="#fff"/>
+  <text x="170" y="108" text-anchor="middle" class="text">radio_manager</text>
+  <rect x="300" y="90" width="180" height="28" class="box" fill="#fff"/>
+  <text x="390" y="108" text-anchor="middle" class="text">radio_hal_daemon</text>
+  <text x="520" y="108" class="small">YAML config, CLI tests, pthread event loops</text>
+
+  <line x1="460" y1="127" x2="460" y2="148" class="arrow"/>
+
+  <!-- Common layer -->
+  <rect x="40" y="150" width="840" height="100" class="box" fill="#f0fff4"/>
+  <text x="60" y="173" class="label">Common (libradio_hal.so)</text>
+  <rect x="80" y="188" width="130" height="28" class="box" fill="#fff"/>
+  <text x="145" y="206" text-anchor="middle" class="text">radio_hal_attach</text>
+  <rect x="230" y="188" width="130" height="28" class="box" fill="#fff"/>
+  <text x="295" y="206" text-anchor="middle" class="text">radio_hal_yaml</text>
+  <rect x="380" y="188" width="130" height="28" class="box" fill="#fff"/>
+  <text x="445" y="206" text-anchor="middle" class="text">radio_hal_msg</text>
+  <rect x="530" y="188" width="160" height="28" class="box" fill="#fff"/>
+  <text x="610" y="206" text-anchor="middle" class="text">radio_generic_func</text>
+  <text x="80" y="238" class="small">Factory dispatch, config parsing, SysV IPC, shared vtable API</text>
+
+  <line x1="300" y1="250" x2="300" y2="278" class="arrow"/>
+  <line x1="620" y1="250" x2="620" y2="278" class="arrow"/>
+
+  <!-- HAL layer -->
+  <rect x="40" y="280" width="400" height="130" class="box" fill="#fffaf0"/>
+  <text x="60" y="303" class="label">Wi-Fi HAL</text>
+  <rect x="80" y="318" width="150" height="28" class="box" fill="#fff"/>
+  <text x="155" y="336" text-anchor="middle" class="text">State machine</text>
+  <rect x="250" y="318" width="150" height="28" class="box" fill="#fff"/>
+  <text x="325" y="336" text-anchor="middle" class="text">wifi_stats</text>
+  <text x="80" y="368" class="small">Per-radio events: INIT ’ IF_UP ’ CONNECTED</text>
+  <text x="80" y="386" class="small">Modes: mesh, AP, STA</text>
+
+  <rect x="480" y="280" width="400" height="130" class="box" fill="#fff5f5"/>
+  <text x="500" y="303" class="label">Modem HAL</text>
+  <rect x="520" y="318" width="150" height="28" class="box" fill="#fff"/>
+  <text x="595" y="336" text-anchor="middle" class="text">State machine</text>
+  <rect x="690" y="318" width="150" height="28" class="box" fill="#fff"/>
+  <text x="765" y="336" text-anchor="middle" class="text">AT channel</text>
+  <text x="520" y="368" class="small">Events via pipe from AT unsolicited handler</text>
+  <text x="520" y="386" class="small">Registration, connect, RSSI</text>
+
+  <line x1="240" y1="410" x2="240" y2="438" class="arrow"/>
+  <line x1="680" y1="410" x2="680" y2="438" class="arrow"/>
+
+  <!-- Platform layer -->
+  <rect x="40" y="440" width="400" height="150" class="box" fill="#f7fafc"/>
+  <text x="60" y="463" class="label">Wi-Fi Platform (Linux)</text>
+  <rect x="70" y="478" width="110" height="26" class="box" fill="#fff"/>
+  <text x="125" y="495" text-anchor="middle" class="text">NL80211</text>
+  <rect x="195" y="478" width="110" height="26" class="box" fill="#fff"/>
+  <text x="250" y="495" text-anchor="middle" class="text">wpa_supplicant</text>
+  <rect x="320" y="478" width="90" height="26" class="box" fill="#fff"/>
+  <text x="365" y="495" text-anchor="middle" class="text">debugfs</text>
+  <text x="70" y="525" class="small">libnl-genl · wpa_ctrl (vendored C)</text>
+  <text x="70" y="543" class="small">ath9k / ath10k / ath11k / brcmfmac driver stats</text>
+  <text x="70" y="571" class="small">/var/run/wpa_supplicant, /sys/kernel/debug/</text>
+
+  <rect x="480" y="440" width="400" height="150" class="box" fill="#f7fafc"/>
+  <text x="500" y="463" class="label">Modem Platform (Linux)</text>
+  <rect x="520" y="478" width="100" height="26" class="box" fill="#fff"/>
+  <text x="570" y="495" text-anchor="middle" class="text">Serial AT</text>
+  <rect x="635" y="478" width="90" height="26" class="box" fill="#fff"/>
+  <text x="680" y="495" text-anchor="middle" class="text">qmicli</text>
+  <rect x="740" y="478" width="110" height="26" class="box" fill="#fff"/>
+  <text x="795" y="495" text-anchor="middle" class="text">cdc-wdm</text>
+  <text x="520" y="525" class="small">atchannel (vendored C) · /dev/ttyUSB*</text>
+  <text x="520" y="543" class="small">Quectel EG25 QMI via libqmi-utils</text>
+  <text x="520" y="571" class="small">/sys/class/usbmisc/</text>
+
+  <!-- Legend -->
+  <rect x="40" y="598" width="12" height="12" fill="#ebf8ff" stroke="#4a5568"/>
+  <text x="58" y="608" class="small">App</text>
+  <rect x="100" y="598" width="12" height="12" fill="#f0fff4" stroke="#4a5568"/>
+  <text x="118" y="608" class="small">Common</text>
+  <rect x="180" y="598" width="12" height="12" fill="#fffaf0" stroke="#4a5568"/>
+  <text x="198" y="608" class="small">Wi-Fi</text>
+  <rect x="250" y="598" width="12" height="12" fill="#fff5f5" stroke="#4a5568"/>
+  <text x="268" y="608" class="small">Modem</text>
+  <rect x="330" y="598" width="12" height="12" fill="#f7fafc" stroke="#4a5568"/>
+  <text x="348" y="608" class="small">Platform</text>
+</svg>
