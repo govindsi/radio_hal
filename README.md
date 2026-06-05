@@ -129,3 +129,46 @@ radio_hal_daemon -m 0 radio_hal_get_rssi <apn> <pin> <at_serial>
 **Wi-Fi** (`wifi_example_0.yaml`): SSID, encryption, country, frequency, bandwidth, mode (`mesh` / `ap` / `sta`), mesh forwarding, tx power.
 
 **Modem** (`modem_example.yaml`): APN, SIM PIN, AT serial port (e.g. `/dev/ttyUSB2`).
+
+## Testing
+
+Requires root and real hardware (Wi-Fi card, modem). Install the desired binary first.
+
+**HAL API tests** (`test/test_radio_hal.sh`):
+
+```bash
+sudo ./test/test_radio_hal.sh mesh <ssid> <psk> <ip> <mask> <freq>
+sudo ./test/test_radio_hal.sh ap   <ssid> <psk> <ip> <mask> <freq>
+sudo ./test/test_radio_hal.sh sta  <ssid> <psk> <ip> <mask> <freq>
+sudo ./test/test_radio_hal.sh modem <apn> <pin> <at_serial>
+sudo ./test/test_radio_hal.sh off
+```
+
+**Manager tests** (`test/test_radio_manager.sh`): start `radio_manager` in a separate shell, then run the script.
+
+```bash
+# terminal 1
+radio_manager -w wifi_example_0.yaml
+
+# terminal 2
+sudo ./test/test_radio_manager.sh wifi_example_0.yaml <ip> <mask>
+```
+
+For modem on Ubuntu, disable ModemManager if it conflicts:
+
+```bash
+sudo systemctl stop ModemManager.service
+```
+
+## Project layout
+
+```
+inc/                  Public headers (radio_hal.h, radio_hal_yaml.h, debug.h)
+src/common/           Attach factory, YAML parser, IPC, manager/daemon mains
+src/wifi/             Wi-Fi HAL, stats, wpa_supplicant socket (C)
+src/modem/            Modem HAL, AT channel (C)
+docs/                 Architecture diagram
+test/                 Integration test scripts
+wifi_example_*.yaml   Wi-Fi configuration examples
+modem_example.yaml    Modem configuration example
+```
