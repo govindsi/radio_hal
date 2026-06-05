@@ -3,6 +3,11 @@
 
 #include <sys/msg.h>
 
+#ifdef __cplusplus
+#include <array>
+#include <memory>
+#endif
+
 #define RADIO_IFNAME_SIZE 16
 #define RADIO_PHYNAME_SIZE 8
 #define RADIO_HAL_VERSION_SIZE 32
@@ -107,11 +112,44 @@ struct radio_common {
 	struct radio_generic_func *rd_func;
 };
 
+#ifdef __cplusplus
+
+struct wifi_softc;
+struct modem_softc;
+struct wifi_config;
+struct modem_config;
+struct bt_config;
+struct z_config;
+
 struct radio_context {
 	struct radio_common cmn;
-	void *radio_private;
-	void *config[RADIO_MAX_AMOUNT];
+	enum radio_type type;
+	std::unique_ptr<wifi_softc> wifi_private;
+	std::unique_ptr<modem_softc> modem_private;
+	std::array<std::unique_ptr<wifi_config>, RADIO_MAX_AMOUNT> wifi_configs;
+	std::unique_ptr<modem_config> modem_cfg;
+	std::unique_ptr<bt_config> bt_cfg;
+	std::unique_ptr<z_config> z_cfg;
+
+	radio_context();
+	~radio_context();
+	radio_context(const radio_context &) = delete;
+	radio_context &operator=(const radio_context &) = delete;
 };
+
+wifi_softc *radio_wifi_softc(radio_context *ctx);
+const wifi_softc *radio_wifi_softc(const radio_context *ctx);
+wifi_config *radio_wifi_config(radio_context *ctx, int index);
+modem_softc *radio_modem_softc(radio_context *ctx);
+modem_config *radio_modem_config(radio_context *ctx);
+bt_config *radio_bt_config(radio_context *ctx);
+z_config *radio_z_config(radio_context *ctx);
+
+#else
+
+struct radio_context;
+
+#endif
 
 // structure for message queue and messaging
 struct radio_hal_msg_buffer {
