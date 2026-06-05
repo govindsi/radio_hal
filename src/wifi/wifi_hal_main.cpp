@@ -11,6 +11,7 @@
 #include <netlink/socket.h>
 #include <linux/if_ether.h>
 #include <linux/nl80211.h>
+#include <memory>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <net/if.h>
@@ -752,7 +753,7 @@ static int wifi_hal_get_hal_version(char *version)
 
 int wifi_hal_get_iface_name(struct radio_context *ctx, char *name, int radio_index)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
 	memcpy(name, sc->nl_ctx.ifname[radio_index], RADIO_IFNAME_SIZE);
 
@@ -761,7 +762,7 @@ int wifi_hal_get_iface_name(struct radio_context *ctx, char *name, int radio_ind
 
 static int wifi_hal_get_txrate (struct radio_context *ctx, int radio_index)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
 	wifi_hal_get_interface(&sc->nl_ctx);
 	wifi_hal_get_stainfo(&sc->nl_ctx, radio_index);
@@ -771,7 +772,7 @@ static int wifi_hal_get_txrate (struct radio_context *ctx, int radio_index)
 
 static int wifi_hal_get_rxrate (struct radio_context *ctx, int radio_index)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
 	wifi_hal_get_interface(&sc->nl_ctx);
 	wifi_hal_get_stainfo(&sc->nl_ctx, radio_index);
@@ -866,7 +867,7 @@ static int wifi_hal_start_wpa_dummy_config(struct radio_context *ctx, int radio_
 	int str_len = 0;
 	int len = sizeof(resp_buf) - 1;
 
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
 	ret = create_default_wpa_config();
 	if (ret) {
@@ -915,7 +916,7 @@ static int wifi_hal_start_wpa_dummy_config(struct radio_context *ctx, int radio_
 
 static int wifi_hal_open(struct radio_context *ctx, enum radio_type type)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 	int err = 0;
 
 	sc->radio_amount = 0;
@@ -947,7 +948,7 @@ static int wifi_hal_open(struct radio_context *ctx, enum radio_type type)
 }
 
 static int wifi_hal_close(struct radio_context *ctx, enum radio_type type) {
-	struct wifi_softc *sc = (struct wifi_softc *) ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
 	for (int i = 0; i < sc->radio_amount; i++) {
 		wifi_hal_wpa_dettach(sc, i);
@@ -960,7 +961,7 @@ static int wifi_hal_close(struct radio_context *ctx, enum radio_type type) {
 
 static int wifi_hal_get_mac_addr(struct radio_context *ctx, char *mac_addr, int radio_index)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
 	get_mac_addr(sc, mac_addr, radio_index);
 	return 0;
@@ -1042,7 +1043,7 @@ int wifi_hal_trigger_scan(struct wifi_softc *sc, int index)
 
 static int wifi_hal_get_scan_results(struct radio_context *ctx, char *results, int index)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 	char buf[4096];
 	size_t len = 0;
 
@@ -1059,8 +1060,8 @@ static int wifi_hal_get_scan_results(struct radio_context *ctx, char *results, i
 
 static int wifi_hal_connect_ap(struct radio_context *ctx, int index)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
-	struct wifi_config *config = (struct wifi_config *)ctx->config[index];
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
+	struct wifi_config *config = radio_wifi_config(ctx, index);
 	struct netlink_ctx *nl_ctx = &sc->nl_ctx;
 	char *cmd_buf = nullptr;
 	char resp_buf[RESP_BUFFER_SIZE] = {0};
@@ -1152,8 +1153,8 @@ static int wifi_hal_connect_ap(struct radio_context *ctx, int index)
 
 static int wifi_hal_create_ap(struct radio_context *ctx, int index)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
-	struct wifi_config *config = (struct wifi_config *)ctx->config[index];
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
+	struct wifi_config *config = radio_wifi_config(ctx, index);
 	struct netlink_ctx *nl_ctx = &sc->nl_ctx;
 	char *cmd_buf = nullptr;
 	char resp_buf[RESP_BUFFER_SIZE] = {0};
@@ -1287,9 +1288,9 @@ static int wifi_hal_create_ap(struct radio_context *ctx, int index)
 
 static int wifi_hal_join_mesh(struct radio_context *ctx, int index)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 	struct netlink_ctx *nl_ctx = &sc->nl_ctx;
-	struct wifi_config *config = (struct wifi_config *)ctx->config[index];
+	struct wifi_config *config = radio_wifi_config(ctx, index);
 	char *cmd_buf = nullptr;
 	char resp_buf[RESP_BUFFER_SIZE] = {0};
 	char nw_id[6] = {0};
@@ -1432,7 +1433,7 @@ static int wifi_hal_join_mesh(struct radio_context *ctx, int index)
 int wifi_hal_get_fw_stats(struct radio_context *ctx, char *buf, int buf_size, int index)
 {
 	int ret;
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 	ret = wifi_get_fw_stats(sc, buf, buf_size, index);
 	if (ret)
 		return -1;
@@ -1444,7 +1445,7 @@ int wifi_hal_get_fw_stats(struct radio_context *ctx, char *buf, int buf_size, in
 int wifi_hal_capture_spectral_scan(struct radio_context *ctx, int index)
 {
 	int ret;
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
 	ret = wifi_capture_spectral_scan(sc, index);
 	if (ret)
@@ -1646,9 +1647,9 @@ static wifi_state disconnected_handler(struct radio_context *ctx, int index) {
 static wifi_state init_handler(struct radio_context *ctx, int index) {
 	struct radio_generic_func *radio_ops;
 	struct wifi_config *config;
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
-	config = (struct wifi_config *)ctx->config[index];
+	config = radio_wifi_config(ctx, index);
 	radio_ops = ctx->cmn.rd_func;
 
 	if(wifi_debugfs_init(sc, index) != 0) {
@@ -1670,13 +1671,13 @@ static wifi_state init_handler(struct radio_context *ctx, int index) {
 
 static wifi_state init_stage_2_handler(struct radio_context *ctx, int index) {
 	struct wifi_config *config;
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 	struct netlink_ctx *nl_ctx = &sc->nl_ctx;
 	int ret = 0;
 
-	config = (struct wifi_config *)ctx->config[index];
+	config = radio_wifi_config(ctx, index);
 	if (strncmp(config->mode, "mesh", 4) == 0) {
-		ret = wifi_hal_set_mesh_fwding(nl_ctx, index, (struct wifi_config *)ctx->config);
+		ret = wifi_hal_set_mesh_fwding(nl_ctx, index, config);
 		if (ret<0)
 			hal_warn(HAL_DBG_WIFI, "failed to set mesh settings, card not supporting?\n");
 	}
@@ -1701,7 +1702,7 @@ static wifi_StateMachine wifi_asStateMachine[] =
 
 static void wifi_events(struct radio_context *ctx)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 	char resp_buf[RESP_BUFFER_SIZE] = {0};
 	size_t len = sizeof(resp_buf) - 1;
 	size_t nread = 0;
@@ -1767,7 +1768,7 @@ static void wifi_events(struct radio_context *ctx)
 /* To Do: Check connection state */
 static int wifi_hal_get_rssi (struct radio_context *ctx, int radio_index)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
 	wifi_hal_get_interface(&sc->nl_ctx);
 	wifi_hal_get_stainfo(&sc->nl_ctx, radio_index);
@@ -1777,7 +1778,7 @@ static int wifi_hal_get_rssi (struct radio_context *ctx, int radio_index)
 
 static int wifi_hal_get_no_of_radio(struct radio_context *ctx, unsigned long *no, enum radio_type type)
 {
-	struct wifi_softc *wsc = (struct wifi_softc *)ctx->radio_private;
+	struct wifi_softc *wsc = radio_wifi_softc(ctx);
 
 	switch(type) {
 		case RADIO_WIFI:
@@ -1831,64 +1832,49 @@ __attribute__((unused)) int wifi_hal_register_ops(struct radio_context *ctx)
 
 struct radio_context*  wifi_hal_attach()
 {
-	struct radio_context *ctx = nullptr;
-	struct wifi_softc *sc = nullptr;
+	std::unique_ptr<radio_context> ctx = std::make_unique<radio_context>();
+	std::unique_ptr<wifi_softc> sc = std::make_unique<wifi_softc>();
+	wifi_softc *sc_ptr = sc.get();
 	int err = 0;
 
-	ctx = (struct radio_context *)calloc(1, sizeof(struct radio_context));
-	if (!ctx) {
-		hal_err(HAL_DBG_WIFI, "failed to allocate radio hal ctx\n");
-		return nullptr;
-	}
-	sc = (struct wifi_softc *)calloc(1, sizeof(struct wifi_softc));
-	if (!sc) {
-		hal_err(HAL_DBG_WIFI, "failed to allocate wifi softc ctx\n");
-		err =  -ENOMEM;
-		goto sc_alloc_failure;
-	}
+	ctx->type = RADIO_WIFI;
+	ctx->cmn.type = RADIO_WIFI;
 
 	for (int i = 0; i < WIFI_RADIO_MAX; i++) {
-		sc->nl_ctx.ifname[i][0] = '\0';
-		sc->nl_ctx.ifindex[i] = -1;
-		sc->nl_ctx.debugfs_root[i][0] = '\0';
+		sc_ptr->nl_ctx.ifname[i][0] = '\0';
+		sc_ptr->nl_ctx.ifindex[i] = -1;
+		sc_ptr->nl_ctx.debugfs_root[i][0] = '\0';
 	}
 
-	ctx->radio_private = (void*)sc;
-	err = wifi_hal_nl80211_attach(sc);
+	err = wifi_hal_nl80211_attach(sc_ptr);
 	if (err) {
 		hal_err(HAL_DBG_WIFI, "failed to attach with nl80211\n");
-		goto nl_attach_failure;
+		return nullptr;
 	}
 
-	err = wifi_hal_register_nl_cb(sc);
+	err = wifi_hal_register_nl_cb(sc_ptr);
 	if (err) {
 		hal_err(HAL_DBG_WIFI, "failed to register nl80211 callback\n");
-		goto nl_cb_attach_failure;
+		wifi_hal_nl80211_dettach(sc_ptr);
+		return nullptr;
 	}
+
+	ctx->wifi_private = std::move(sc);
 	ctx->cmn.rd_func = &wifi_hal_ops;
 	hal_info(HAL_DBG_WIFI, "WiFi HAL attach completed\n");
 
-	return ctx;
-
-nl_cb_attach_failure:
-	wifi_hal_nl80211_dettach(sc);
-nl_attach_failure:
-	free(sc);
-sc_alloc_failure:
-	free(ctx);
-	return nullptr;
+	return ctx.release();
 }
 
 int wifi_hal_dettach(struct radio_context *ctx)
 {
-	struct wifi_softc *sc = (struct wifi_softc *)ctx->radio_private;
+	if (!ctx)
+		return -1;
 
-	wifi_hal_nl80211_dettach(sc);
+	if (wifi_softc *sc = radio_wifi_softc(ctx))
+		wifi_hal_nl80211_dettach(sc);
 
-    free(sc);
-	for (int i=0; i<RADIO_MAX_AMOUNT; i++)
-		free(ctx->config[i]);
-	free(ctx);
+	delete ctx;
 
 	hal_info(HAL_DBG_WIFI, "WiFi HAL detach completed\n");
 	return 0;
