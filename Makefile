@@ -4,6 +4,8 @@ else
 ALL=radio_manager
 endif
 
+UNIT_TEST_BIN=radio_hal_unit_tests
+
 all: ${ALL}
 
 LDFLAGS += -rdynamic
