@@ -1,6 +1,9 @@
 .idea/
+.deps/
 *.o
 *.d
 *.so
+*.deb
 radio_hal_daemon
 radio_manager
+radio_hal_unit_tests
