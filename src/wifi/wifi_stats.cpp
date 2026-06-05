@@ -76,7 +76,12 @@ int wifi_debugfs_init(struct wifi_softc *sc, int index)
 	if (ret<0)
 		goto exit;
 	/*To Do:  Check if debugfs is mounted */
-	snprintf(sc->nl_ctx.debugfs_root[index], RADIO_DEBUGFS_DIRSIZE, "%s%s%s%s%s%s", "/sys/kernel/debug/ieee80211/", "phy", (char*)sc->nl_ctx.phyname[index], "/", wifi_get_dbgfs_basedir(sc->nl_ctx.drv_version[index]), "/");
+	char phyname[RADIO_PHYNAME_SIZE];
+	strncpy(phyname, sc->nl_ctx.phyname[index], sizeof(phyname) - 1);
+	phyname[sizeof(phyname) - 1] = '\0';
+	snprintf(sc->nl_ctx.debugfs_root[index], RADIO_DEBUGFS_DIRSIZE, "%s%s%s%s%s%s",
+		 "/sys/kernel/debug/ieee80211/", "phy", phyname, "/",
+		 wifi_get_dbgfs_basedir(sc->nl_ctx.drv_version[index]), "/");
 	if (stat(sc->nl_ctx.debugfs_root[index], &st))
 		goto exit;
 
