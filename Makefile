@@ -31,26 +31,35 @@ ifndef CSTD
 CSTD=gnu11
 endif
 
+SYSROOT_DIR := $(if $(DEPS_ROOT),$(DEPS_ROOT),$(TARGET_DIR))
+ifneq ($(SYSROOT_DIR),)
+SYSROOT_LIB = -L$(SYSROOT_DIR)/usr/lib/$(shell $(CC) -dumpmachine)
+SYSROOT_INC = -I$(SYSROOT_DIR)/usr/include -I$(SYSROOT_DIR)/usr/include/libnl3/
+PKG_CONFIG_PATH := $(SYSROOT_DIR)/usr/lib/pkgconfig:$(SYSROOT_DIR)/usr/lib/$(shell $(CC) -dumpmachine)/pkgconfig:$(PKG_CONFIG_PATH)
+export PKG_CONFIG_PATH
+else
+SYSROOT_INC = -I/usr/include/libnl3/
+endif
+
 ifndef CFLAGS
 ifeq ($(RADIO_HAL_UNIT_TEST),1)
 CXXFLAGS = -DRADIO_HAL_UNIT_TEST
 endif
-CFLAGS = -MMD -O2 -Wall -Werror -g -fPIC -I$(INC_DIR)/ \
+COMMON_INC = -I$(INC_DIR)/ \
 				-I$(SRC_DIR)/$(WIFI_HAL_DIR)/ \
 				-I$(SRC_DIR)/$(MODEM_HAL_DIR)/ \
 				-I$(SRC_DIR)/$(MODEM_HAL_DIR)/$(AT_CTL_DIR)/ \
 				-I$(SRC_DIR)/$(WIFI_HAL_DIR)/$(WPA_CTL_DIR)/ \
-				-I$(TARGET_DIR)/usr/include/libnl3/  -std=${CSTD}
-CXXFLAGS += -MMD -O2 -Wall -Werror -g -fPIC -I$(INC_DIR)/ \
-				-I$(SRC_DIR)/$(WIFI_HAL_DIR)/ \
-				-I$(SRC_DIR)/$(MODEM_HAL_DIR)/ \
-				-I$(SRC_DIR)/$(MODEM_HAL_DIR)/$(AT_CTL_DIR)/ \
-				-I$(SRC_DIR)/$(WIFI_HAL_DIR)/$(WPA_CTL_DIR)/ \
-				-I$(TARGET_DIR)/usr/include/libnl3/ \
-				-std=${CXXSTD}
+				$(SYSROOT_INC)
+CFLAGS = -MMD -O2 -Wall -Werror -g -fPIC $(COMMON_INC) -std=${CSTD}
+CXXFLAGS += -MMD -O2 -Wall -Werror -g -fPIC $(COMMON_INC) -std=${CXXSTD}
 endif
 
-LDFLAGS=$(shell pkg-config --libs libnl-3.0 libnl-genl-3.0 yaml-0.1)
+LDFLAGS_LIBS=$(shell pkg-config --libs libnl-3.0 libnl-genl-3.0 yaml-0.1 2>/dev/null)
+ifeq ($(LDFLAGS_LIBS),)
+LDFLAGS_LIBS=-lnl-3 -lnl-genl-3 -lyaml
+endif
+LDFLAGS=$(SYSROOT_LIB) $(LDFLAGS_LIBS)
 
 ifeq ($(RADIO_HAL_UNIT_TEST),1)
 OBJ=$(SRC_DIR)/$(CMN_SRC_DIR)/radio_hal_main.o
