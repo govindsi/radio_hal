@@ -1,7 +1,6 @@
 #ifndef __WIFI_HAL_H__
 #define __WIFI_HAL_H__
 
-#include <string>
 #include "radio_hal.h"
 #define RADIO_DEBUGFS_DIRSIZE 264
 
