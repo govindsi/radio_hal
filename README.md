@@ -84,3 +84,48 @@ make rebuild
 ```
 
 Cross-compile: set `TARGET_DIR` to the sysroot so libnl headers resolve (`-I$(TARGET_DIR)/usr/include/libnl3/`).
+
+## Install
+
+```bash
+sudo make install
+sudo make install RADIO_HAL_UNIT_TEST=1   # installs radio_hal_daemon
+```
+
+Installs to `$(INSTALL_ROOT)/usr/bin/` and `$(INSTALL_ROOT)/usr/lib/`.
+
+## Run
+
+### radio_manager (YAML-driven)
+
+```bash
+./radio_manager -w wifi_example_0.yaml
+./radio_manager -w "wifi_example_0.yaml wifi_example_1.yaml"   # two radios
+./radio_manager -m modem_example.yaml
+./radio_manager -h
+```
+
+Options:
+
+| Flag | Description |
+|------|-------------|
+| `-w` | Wi-Fi YAML config (space-separated for multiple radios) |
+| `-m` | Modem YAML config |
+| `-b` | Bluetooth YAML config (stub) |
+| `-z` | 15.4 / Zigbee YAML config (stub) |
+
+### radio_hal_daemon (unit-test CLI)
+
+Built with `RADIO_HAL_UNIT_TEST=1`. Invokes HAL APIs directly, e.g.:
+
+```bash
+radio_hal_daemon -w 0 radio_mesh_join <ssid> <psk> <freq>
+radio_hal_daemon -w 0 radio_hal_connect_ap <ssid> <psk>
+radio_hal_daemon -m 0 radio_hal_get_rssi <apn> <pin> <at_serial>
+```
+
+## Configuration
+
+**Wi-Fi** (`wifi_example_0.yaml`): SSID, encryption, country, frequency, bandwidth, mode (`mesh` / `ap` / `sta`), mesh forwarding, tx power.
+
+**Modem** (`modem_example.yaml`): APN, SIM PIN, AT serial port (e.g. `/dev/ttyUSB2`).
