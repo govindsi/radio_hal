@@ -1,8 +1,24 @@
 # radio_hal
-Generic Radio HAL for different wireless radio(Wi-Fi/Modem/BT/15.4)
-Radio HAL provides Generic API to application layer and abstraction to
- - Standard radio driver interfaces(NL80211/wpa_supplicant/D-BUS/serial device/modem AT command).
- - Non-standard radio driver interfaces ex:sysfs, debugfs, relayfs, vendor IOCTL.
+
+Generic Radio HAL for wireless radios (Wi-Fi, Modem, BT, 15.4).
+
+Radio HAL provides a shared API to the application layer and abstracts:
+
+- Standard driver interfaces: NL80211, wpa_supplicant, D-Bus, serial/AT, modem QMI
+- Non-standard interfaces: sysfs, debugfs, relayfs, vendor IOCTL
+
+## Architecture
+
+![radio_hal architecture](docs/architecture.svg)
+
+### Layers
+
+| Layer | Components | Role |
+|-------|------------|------|
+| **Application** | `radio_manager`, `radio_hal_daemon` | Load YAML config, start radio event threads, run CLI tests |
+| **Common** | `libradio_hal.so` | Factory attach/detach, YAML parsing, IPC, shared `radio_generic_func` vtable |
+| **HAL** | Wi-Fi HAL, Modem HAL | Per-radio state machines, driver-specific logic |
+| **Platform** | NL80211, wpa_supplicant, debugfs, AT, qmicli | Linux kernel and userspace interfaces (vendored C for wpa_ctrl and AT channel) |
 
 ## Install & Clone
 
