@@ -1,6 +1,7 @@
 #include <getopt.h>
 #include <cstring>
 #include <cstdlib>
+#include <memory>
 #include "../../inc/radio_hal.h"
 #include "wifi_hal.h"
 #include "../../inc/debug.h"
@@ -28,10 +29,10 @@ static int test_radio_hal_api(struct radio_context *ctx, char *argv[], enum radi
 	{
 		case RADIO_WIFI:
 
-			for (int i = 0; i<WIFI_RADIO_MAX; i++)
-				ctx->config[i] = calloc(1,sizeof(wifi_config));
+			for (int i = 0; i < WIFI_RADIO_MAX; i++)
+				ctx->wifi_configs[i] = std::make_unique<wifi_config>();
 
-			w_config = (struct wifi_config *)ctx->config[0];
+			w_config = radio_wifi_config(ctx, 0);
 
 			if (argv[4] && argv[5] && argv[6]) {
 				strncpy(w_config->ssid, argv[4], member_size(wifi_config, ssid)-1);
@@ -86,10 +87,10 @@ static int test_radio_hal_api(struct radio_context *ctx, char *argv[], enum radi
 		case RADIO_15_4:
 			break;
 		case RADIO_MODEM:
-			ctx->config[0] = (struct modem_config *)malloc(sizeof(modem_config));
-			m_config = (modem_config *) ctx->config;
+			ctx->modem_cfg = std::make_unique<modem_config>();
+			m_config = radio_modem_config(ctx);
 
-			if (argv[3] && argv[4] && argv[5]) {
+			if (argv[3] && argv[4] && argv[5] && m_config) {
 				strncpy(m_config->apn, argv[3], sizeof(m_config->apn) - 1);
 				strncpy(m_config->pin, argv[4], sizeof(m_config->pin) - 1);
 				strncpy(m_config->at_serial, argv[5], sizeof(m_config->at_serial) - 1);
