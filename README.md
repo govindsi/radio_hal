@@ -20,6 +20,23 @@ Radio HAL provides a shared API to the application layer and abstracts:
 | **HAL** | Wi-Fi HAL, Modem HAL | Per-radio state machines, driver-specific logic |
 | **Platform** | NL80211, wpa_supplicant, debugfs, AT, qmicli | Linux kernel and userspace interfaces (vendored C for wpa_ctrl and AT channel) |
 
+### Design
+
+**Attach and dispatch.** `radio_hal_attach()` selects the HAL implementation by radio type (`RADIO_WIFI`, `RADIO_MODEM`, etc.) and returns a `radio_context` with a function-pointer table (`radio_generic_func`) for all radio operations.
+
+**Configuration.** YAML files describe per-radio settings. Wi-Fi accepts multiple space-separated YAML files (one per radio index). See `wifi_example_0.yaml` and `modem_example.yaml`.
+
+**Event model.** `radio_manager` opens each radio, then spawns a pthread per radio that blocks in `radio_event_loop()`:
+
+- **Wi-Fi** — reads wpa_supplicant monitor events, drives a table-based state machine (INIT → IF_UP → CONNECTED)
+- **Modem** — reads from an internal pipe fed by the AT channel unsolicited handler
+
+**Multi-radio Wi-Fi.** Up to two Wi-Fi radios (`WIFI_RADIO_MAX`) with independent state per index.
+
+**Shared library.** All HAL code is built into `libradio_hal.so`. Binaries link against it.
+
+**BT / 15.4.** Attach stubs exist; implementation is not yet complete.
+
 ## Install & Clone
 
 
