@@ -786,7 +786,8 @@ static int wifi_hal_wpa_mesh_attach(struct wifi_softc *sc, int index)
 	int len = 0;
 
 	len += snprintf(sock_path, SOCKET_PATH_LENGTH, "%s", WIFI_HAL_WPA_SOCK_PATH);
-	snprintf(sock_path + len, SOCKET_PATH_LENGTH, "%s", (const char *)(sc->nl_ctx.ifname[index]));
+	snprintf(sock_path + len, SOCKET_PATH_LENGTH - len, "%s",
+		 (const char *)(sc->nl_ctx.ifname[index]));
 
 	ctx->mesh_ctrl = wpa_ctrl_open2(sock_path, client_socket_dir[index]);
 	if (!ctx->mesh_ctrl) {
@@ -807,7 +808,8 @@ static int wifi_hal_wpa_attach(struct wifi_softc *sc, int index)
 	ctx->mesh_ctrl = (wpa_ctrl *) nullptr;
 
 	len += snprintf(sock_path, SOCKET_PATH_LENGTH, WIFI_HAL_WPA_SOCK_PATH);
-	len += snprintf(sock_path + len, SOCKET_PATH_LENGTH, "%s", (const char *)(sc->nl_ctx.ifname[index]));
+	len += snprintf(sock_path + len, SOCKET_PATH_LENGTH - len, "%s",
+			(const char *)(sc->nl_ctx.ifname[index]));
 	ctx->ctrl = wpa_ctrl_open2(sock_path, client_socket_dir[index]);
 	if (!ctx->ctrl) {
 		hal_err(HAL_DBG_WIFI, "Couldn't open '%s'\n", sock_path);
