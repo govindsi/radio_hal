@@ -17,11 +17,17 @@ int radio_hal_msg_queue_destroy(enum radio_type radio, int msg_id) {
 	return msgctl(msg_id, IPC_RMID, nullptr);
 }
 
+static size_t radio_hal_msg_payload_size(const struct radio_hal_msg_buffer *msg)
+{
+	return sizeof(*msg) - sizeof(msg->mtype);
+}
+
 int radio_hal_msg_recv(struct radio_hal_msg_buffer *msg, int msg_id, enum radio_type radio) {
 	long msgtyp = 0x80000000 | radio;
 	int msgflg = 0;
+	const size_t payload_size = radio_hal_msg_payload_size(msg);
 
-	if (msgrcv(msg_id, msg, sizeof(struct radio_hal_msg_buffer), msgtyp, msgflg) == -1) {
+	if (msgrcv(msg_id, msg, payload_size, msgtyp, msgflg) == -1) {
 		if (errno != ENOMSG) {
 			hal_err(HAL_DBG_COMMON, "msgrcv error %d\n", errno);
 			return errno;
@@ -32,9 +38,9 @@ int radio_hal_msg_recv(struct radio_hal_msg_buffer *msg, int msg_id, enum radio_
 
 int radio_hal_msg_send(struct radio_hal_msg_buffer *msg, int msg_id, enum radio_type radio) {
 	msg->mtype = 0x80000000 | radio;
+	const size_t payload_size = radio_hal_msg_payload_size(msg);
 
-	if (msgsnd(msg_id, &msg, sizeof(struct radio_hal_msg_buffer),
-			   IPC_NOWAIT) == -1) {
+	if (msgsnd(msg_id, msg, payload_size, IPC_NOWAIT) == -1) {
 		hal_err(HAL_DBG_COMMON, "msgsnd error\n");
 		return errno;
 	}
