@@ -37,53 +37,50 @@ Radio HAL provides a shared API to the application layer and abstracts:
 
 **BT / 15.4.** Attach stubs exist; implementation is not yet complete.
 
-## Install & Clone
+## Dependencies
 
+On Debian/Ubuntu:
 
-## Clone repositories:
-
+```bash
+sudo apt install libnl-genl-3-dev libyaml-dev
 ```
 
-$ git clone https://github.com/tiiuae/radio_hal
+For modem testing:
 
-$ cd radio_hal
-
-
-```
-## Install netlink library
+```bash
+sudo apt install libqmi-utils
 ```
 
-$ sudo apt install libnl-genl-3-dev
+Optional tools used by integration test scripts: `batctl`, `alfred`, `batadv-vis`, `udhcpc`, `iw`.
 
-```
-## Install yaml library
-```
+## Build
 
-$ sudo apt install libyaml-dev
+Clone the repository:
 
-```
-## Install libqmi-utils for modem (qmicli)
-```
-
-$ sudo apt-get install libqmi-utils
-
-```
-## Build Modules
+```bash
+git clone https://github.com/tiiuae/radio_hal
+cd radio_hal
 ```
 
-$ make
+Production build (daemon `radio_manager`):
 
+```bash
+make
 ```
 
-## Install Modules
+Unit-test build (daemon `radio_hal_daemon` with direct CLI API calls):
+
+```bash
+make RADIO_HAL_UNIT_TEST=1
 ```
 
-$ sudo make install
+Clean and rebuild:
 
+```bash
+make clean
+make
+# or
+make rebuild
 ```
 
-## Build and install for unit testing
-```
-$ make RADIO_HAL_UNIT_TEST=1
-$ sudo make install RADIO_HAL_UNIT_TEST=1
-```
+Cross-compile: set `TARGET_DIR` to the sysroot so libnl headers resolve (`-I$(TARGET_DIR)/usr/include/libnl3/`).
