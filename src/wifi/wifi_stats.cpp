@@ -142,7 +142,7 @@ int wifi_debugfs_search(struct wifi_softc *sc, const char *filename, const char 
 	int matched = 0;
 
 	file = wifi_debugfs_open(sc, filename, "r", index);
-	if(file)
+	if (!file)
 		return -1;
 
 	while (getline(&line, &n, file) >= 0) {
