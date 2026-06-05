@@ -1,4 +1,5 @@
 #include <cstring>
+#include <memory>
 #include <yaml.h>
 #include <cerrno>
 #include <regex.h>
@@ -11,23 +12,30 @@
 
 #define member_size(type, member) sizeof(((type *)0)->member)
 
-static int radio_hal_yaml_bt_config(struct bt_config **conf_struct, char *key, char *value, int index) {
+static int radio_hal_yaml_bt_config(struct bt_config *conf_struct, char *key, char *value) {
 	if (DEBUG)
 		hal_debug(HAL_DBG_BT, "radio_hal_bt_config: key: %s value: %s\n", key, value);
+	(void)conf_struct;
+	(void)key;
+	(void)value;
 	return 0;
 }
 
-static int radio_hal_yaml_z_config(struct z_config **conf_struct, char *key, char *value, int index) {
+static int radio_hal_yaml_z_config(struct z_config *conf_struct, char *key, char *value) {
 	if (DEBUG)
 		hal_debug(HAL_DBG_BT, "radio_hal_z_config: key: %s value: %s\n", key, value);
+	(void)conf_struct;
+	(void)key;
+	(void)value;
 	return 0;
 }
 
-static int radio_hal_yaml_wifi_config(struct wifi_config **conf, char *key, char *value, int index)
+static int radio_hal_yaml_wifi_config(struct wifi_config *conf_struct, char *key, char *value)
 {
 	char *stopped;
 
-	struct wifi_config *conf_struct = conf[index];
+	if (!conf_struct)
+		return -1;
 
 	/* TODO concurrency with single radio? */
 	if (DEBUG)
@@ -100,9 +108,10 @@ static int radio_hal_yaml_wifi_config(struct wifi_config **conf, char *key, char
 	return 0;
 }
 
-static int radio_hal_yaml_modem_config(struct modem_config **conf, char *key, char *value, int index) {
+static int radio_hal_yaml_modem_config(struct modem_config *conf_struct, char *key, char *value) {
 
-	struct modem_config *conf_struct = conf[index];
+	if (!conf_struct)
+		return -1;
 
 	if (DEBUG)
 		hal_debug(HAL_DBG_MODEM, "radio_hal_modem_config: key: %s value: %s\n", key, value);
@@ -138,7 +147,7 @@ static int radio_hal_yaml_input_validation(const char *string)
 	return 0;
 }
 
-int radio_hal_yaml_config(void *conf_struct, char* config_files, radio_type radio)
+int radio_hal_yaml_config(radio_context *ctx, char* config_files, radio_type radio)
 {
 	int ret = 0;
 	yaml_token_t  token;   /* new variable */
@@ -147,7 +156,7 @@ int radio_hal_yaml_config(void *conf_struct, char* config_files, radio_type radi
 	char *file_name;
 	int index = 0;
 
-	if (!config_files[0])
+	if (!ctx || !config_files[0])
 		return -1;
 
 	file_name = strtok(config_files, " ");
@@ -196,24 +205,40 @@ int radio_hal_yaml_config(void *conf_struct, char* config_files, radio_type radi
 
 						switch (radio) {
 							case RADIO_WIFI:
-								if (index < WIFI_RADIO_MAX)
-								ret = radio_hal_yaml_wifi_config((struct wifi_config **) conf_struct, temp_key,
-																 (char *) token.data.scalar.value, index);
+								if (index < WIFI_RADIO_MAX) {
+									if (!ctx->wifi_configs[index])
+										ctx->wifi_configs[index] = std::make_unique<wifi_config>();
+									ret = radio_hal_yaml_wifi_config(
+										ctx->wifi_configs[index].get(), temp_key,
+										(char *) token.data.scalar.value);
+								}
 								break;
 							case RADIO_BT:
-								if (index < RADIO_ONE_RADIO_SUPPORT)
-								ret = radio_hal_yaml_bt_config((struct bt_config **) conf_struct, temp_key,
-															   (char *) token.data.scalar.value, index);
+								if (index < RADIO_ONE_RADIO_SUPPORT) {
+									if (!ctx->bt_cfg)
+										ctx->bt_cfg = std::make_unique<bt_config>();
+									ret = radio_hal_yaml_bt_config(
+										ctx->bt_cfg.get(), temp_key,
+										(char *) token.data.scalar.value);
+								}
 								break;
 							case RADIO_15_4:
-								if (index < RADIO_ONE_RADIO_SUPPORT)
-								ret = radio_hal_yaml_z_config((struct z_config **) conf_struct, temp_key,
-															  (char *) token.data.scalar.value, index);
+								if (index < RADIO_ONE_RADIO_SUPPORT) {
+									if (!ctx->z_cfg)
+										ctx->z_cfg = std::make_unique<z_config>();
+									ret = radio_hal_yaml_z_config(
+										ctx->z_cfg.get(), temp_key,
+										(char *) token.data.scalar.value);
+								}
 								break;
 							case RADIO_MODEM:
-								if (index < RADIO_ONE_RADIO_SUPPORT)
-								ret = radio_hal_yaml_modem_config((struct modem_config **) conf_struct, temp_key,
-																  (char *) token.data.scalar.value, index);
+								if (index < RADIO_ONE_RADIO_SUPPORT) {
+									if (!ctx->modem_cfg)
+										ctx->modem_cfg = std::make_unique<modem_config>();
+									ret = radio_hal_yaml_modem_config(
+										ctx->modem_cfg.get(), temp_key,
+										(char *) token.data.scalar.value);
+								}
 								break;
 							default:
 								hal_warn(HAL_DBG_COMMON, "radio not supported for yaml parsing!\n");

@@ -37,6 +37,6 @@ struct modem_config {
 };
 
 
-int radio_hal_yaml_config(void *conf_struct, char* yaml_file, radio_type radio);
+int radio_hal_yaml_config(radio_context *ctx, char *yaml_file, enum radio_type radio);
 
 #endif //RADIO_HAL_RADIO_HAL_YAML_H
