@@ -2,6 +2,7 @@
 #include <cstdarg>
 #include <fcntl.h>
 #include <unistd.h>
+#include <memory>
 #include <sys/ioctl.h>
 #include "radio_hal.h"
 #include "modem_hal.h"
@@ -346,8 +347,8 @@ static void modem_hal_serial_detach(struct modem_softc *sc) {
 
 static int modem_hal_open(struct radio_context *ctx, enum radio_type type) {
 	int err = 0;
-	struct modem_softc *sc = (struct modem_softc *) ctx->radio_private;
-	struct modem_config *config = (struct modem_config *) ctx->config[0];
+	struct modem_softc *sc = radio_modem_softc(ctx);
+	struct modem_config *config = radio_modem_config(ctx);
 
 	hal_info(HAL_DBG_MODEM, "modem HAL open %s\n", config->at_serial);
 	sc->atif = open(config->at_serial, O_RDWR | O_NOCTTY | O_SYNC);
@@ -368,7 +369,7 @@ static int modem_hal_open(struct radio_context *ctx, enum radio_type type) {
 }
 
 static int modem_hal_close(struct radio_context *ctx, enum radio_type type) {
-	struct modem_softc *sc = (struct modem_softc *) ctx->radio_private;
+	struct modem_softc *sc = radio_modem_softc(ctx);
 
 	hal_info(HAL_DBG_MODEM, "modem HAL close\n");
 
@@ -658,8 +659,8 @@ error:
 }
 
 int modem_hal_connect(struct radio_context *ctx) {
-	struct modem_softc *sc = (struct modem_softc *) ctx->radio_private;
-	struct modem_config *config = (struct modem_config *) ctx->config[0];
+	struct modem_softc *sc = radio_modem_softc(ctx);
+	struct modem_config *config = radio_modem_config(ctx);
 	int ret = 0;
 	char cmd_buf[CMD_BUFFER_SIZE] = {0};
 	char resp_buf[RESP_BUFFER_SIZE] = {0};
@@ -893,7 +894,7 @@ static modem_StateMachine modem_sStateMachine[] =
 
 static void modem_events(struct radio_context *ctx) {
 	bool loop = true;
-	struct modem_softc *sc = (struct modem_softc *)ctx->radio_private;
+	struct modem_softc *sc = radio_modem_softc(ctx);
 	modem_SystemEvent NewEvent;
 	struct radio_hal_msg_buffer modem_msg_buffer = {0, radio_type(0),0, {0}};
 	ssize_t size = 0;
@@ -971,23 +972,13 @@ __attribute__((unused)) int modem_hal_register_ops(struct radio_context *ctx) {
 }
 
 struct radio_context *modem_hal_attach() {
-	struct radio_context *ctx = nullptr;
-	struct modem_softc *sc = nullptr;
+	std::unique_ptr<radio_context> ctx = std::make_unique<radio_context>();
+	std::unique_ptr<modem_softc> sc = std::make_unique<modem_softc>();
 	int ret;
 
-	ctx = (struct radio_context *) malloc(sizeof(struct radio_context));
-	if (!ctx) {
-		hal_err(HAL_DBG_MODEM, "failed to allocate radio hal ctx\n");
-		return nullptr;
-	}
-
-	sc = (struct modem_softc *) malloc(sizeof(struct modem_softc));
-	if (!sc) {
-		hal_err(HAL_DBG_MODEM, "failed to allocate modem softc ctx\n");
-		goto sc_alloc_failure;
-	}
-
-	ctx->radio_private = (void *) sc;
+	ctx->type = RADIO_MODEM;
+	ctx->cmn.type = RADIO_MODEM;
+	ctx->modem_private = std::move(sc);
 	ctx->cmn.rd_func = &modem_hal_ops;
 	hal_info(HAL_DBG_MODEM, "Modem HAL attach completed\n");
 
@@ -995,20 +986,14 @@ struct radio_context *modem_hal_attach() {
 	if (ret)
 		hal_err(HAL_DBG_MODEM, "Modem communication pipe create\n");
 
-	return ctx;
-
-sc_alloc_failure:
-	free(ctx);
-	return nullptr;
+	return ctx.release();
 }
 
 int modem_hal_detach(struct radio_context *ctx) {
-	struct modem_softc *sc = (struct modem_softc *) ctx->radio_private;
+	if (!ctx)
+		return -1;
 
-	for (int i=0; i<RADIO_MAX_AMOUNT; i++)
-		free(ctx->config[i]);
-	free(sc);
-	free(ctx);
+	delete ctx;
 
 	hal_info(HAL_DBG_MODEM, "MODEM HAL detach completed\n");
 	return 0;
