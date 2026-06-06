@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "radio_hal.h"
+#include "iradio_hal.hpp"
 #include "radio_hal_yaml.h"
 #include "radio_hal_factory.hpp"
 #include "state_machine.hpp"
@@ -106,10 +107,19 @@ static int test_msg_queue_roundtrip()
 	return 0;
 }
 
-static int test_attach_unsupported_radios()
+static int test_attach_stub_radios()
 {
-	EXPECT_TRUE(radio_hal_attach(RADIO_BT) == nullptr);
-	EXPECT_TRUE(radio_hal_attach(RADIO_15_4) == nullptr);
+	radio_context *bt = radio_hal_attach(RADIO_BT);
+	EXPECT_TRUE(bt != nullptr);
+	EXPECT_TRUE(radio_hal_iface(bt) != nullptr);
+	EXPECT_TRUE(radio_hal_iface(bt)->open(bt, RADIO_BT) != 0);
+	EXPECT_TRUE(radio_hal_dettach(bt, RADIO_BT) == 0);
+
+	radio_context *z = radio_hal_attach(RADIO_15_4);
+	EXPECT_TRUE(z != nullptr);
+	EXPECT_TRUE(radio_hal_iface(z) != nullptr);
+	EXPECT_TRUE(radio_hal_iface(z)->open(z, RADIO_15_4) != 0);
+	EXPECT_TRUE(radio_hal_dettach(z, RADIO_15_4) == 0);
 	return 0;
 }
 
@@ -117,8 +127,8 @@ static int test_hal_factory_registry()
 {
 	EXPECT_TRUE(radio_hal_is_registered(RADIO_WIFI));
 	EXPECT_TRUE(radio_hal_is_registered(RADIO_MODEM));
-	EXPECT_TRUE(!radio_hal_is_registered(RADIO_BT));
-	EXPECT_TRUE(!radio_hal_is_registered(RADIO_15_4));
+	EXPECT_TRUE(radio_hal_is_registered(RADIO_BT));
+	EXPECT_TRUE(radio_hal_is_registered(RADIO_15_4));
 	return 0;
 }
 
@@ -149,7 +159,7 @@ int main()
 	RUN_TEST(test_yaml_modem_cfg);
 	RUN_TEST(test_yaml_invalid_path);
 	RUN_TEST(test_msg_queue_roundtrip);
-	RUN_TEST(test_attach_unsupported_radios);
+	RUN_TEST(test_attach_stub_radios);
 	RUN_TEST(test_hal_factory_registry);
 	RUN_TEST(test_state_machine_dispatch);
 
