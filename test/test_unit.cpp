@@ -5,6 +5,7 @@
 
 #include "radio_hal.h"
 #include "radio_hal_yaml.h"
+#include "state_machine.hpp"
 #include "wifi_hal.h"
 
 static int tests_run;
@@ -111,6 +112,25 @@ static int test_attach_unsupported_radios()
 	return 0;
 }
 
+static int test_state_machine_dispatch()
+{
+	enum class TestState { Idle, Active, Done };
+	enum class TestEvent { Start, Stop };
+
+	StateMachine<TestState, TestEvent,
+		     std::function<TestState()>> sm;
+	sm.on(TestState::Idle, TestEvent::Start, [] { return TestState::Active; });
+	sm.on(TestState::Active, TestEvent::Stop, [] { return TestState::Done; });
+
+	TestState state = TestState::Idle;
+	EXPECT_TRUE(sm.dispatch(state, TestEvent::Start));
+	EXPECT_TRUE(state == TestState::Active);
+	EXPECT_TRUE(sm.dispatch(state, TestEvent::Stop));
+	EXPECT_TRUE(state == TestState::Done);
+	EXPECT_TRUE(!sm.dispatch(state, TestEvent::Start));
+	return 0;
+}
+
 int main()
 {
 	printf("radio_hal unit tests\n");
@@ -120,6 +140,7 @@ int main()
 	RUN_TEST(test_yaml_invalid_path);
 	RUN_TEST(test_msg_queue_roundtrip);
 	RUN_TEST(test_attach_unsupported_radios);
+	RUN_TEST(test_state_machine_dispatch);
 
 	printf("\n%d test(s), %d failure(s)\n", tests_run, tests_failed);
 	return tests_failed ? 1 : 0;
