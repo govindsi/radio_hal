@@ -5,6 +5,7 @@
 #include <memory>
 #include <sys/ioctl.h>
 #include "radio_hal.h"
+#include "iradio_hal.hpp"
 #include "modem_hal.h"
 #include "at/atchannel.h"
 #include "at/at_tok.h"
@@ -861,21 +862,16 @@ error:
 }
 
 static modem_state registration_handler(struct radio_context *ctx, struct radio_hal_msg_buffer *msg) {
-	//struct radio_generic_func *radio_ops;
-	//radio_ops = ctx->cmn.rd_func;
-
 	hal_info(HAL_DBG_MODEM, "registration_handler %s\n", msg->mtext);
 
 	return MODEM_IF_UP_STATE;
 }
 
 static modem_state init_handler(struct radio_context *ctx, struct radio_hal_msg_buffer *msg) {
-	struct radio_generic_func *radio_ops;
-
-	radio_ops = ctx->cmn.rd_func;
+	IModemHal *modem = radio_modem_hal(ctx);
 
 	hal_info(HAL_DBG_MODEM, "init_handler\n");
-	if (radio_ops->radio_connect(ctx)) {
+	if (modem->connect(ctx)) {
 		sleep(1); // due modem booting up todo
 		return MODEM_INIT_STATE;
 	}
@@ -938,38 +934,38 @@ static void modem_events(struct radio_context *ctx) {
 	}
 }
 
-static struct radio_generic_func modem_hal_ops = {
-		.open = modem_hal_open,
-		.close = modem_hal_close,
-		.radio_get_hal_version = modem_hal_get_hal_version,
-		.radio_initialize = nullptr,
-		.radio_wait_for_driver_ready = nullptr,
-		.radio_cleanup = nullptr,
-		.radio_event_loop = modem_events,
-		.radio_create_config = nullptr,
-		.radio_enable = nullptr,
-		.get_no_of_radio = nullptr,
-		.radio_get_iface_name = nullptr,
-		.radio_get_supported_freq_band = nullptr,
-		.radio_get_status = nullptr,
-		.radio_get_feature_status = nullptr,
-		.radio_get_supported_channels = nullptr,
-		.radio_get_operating_channel = nullptr,
-		.radio_get_mac_address = nullptr,
-		.radio_get_rssi = modem_hal_get_rssi,
-		.radio_get_txrate = nullptr,
-		.radio_get_rxrate = nullptr,
-		.radio_get_scan_results = nullptr,
-		.radio_connect_ap = nullptr,
-		.radio_create_ap = nullptr,
-		.radio_join_mesh = nullptr,
-		.radio_connect = modem_hal_connect,
-};
+class ModemHalImpl : public IModemHal {
+public:
+	int open(radio_context *ctx, radio_type type) override
+	{
+		return modem_hal_open(ctx, type);
+	}
 
-__attribute__((unused)) int modem_hal_register_ops(struct radio_context *ctx) {
-	ctx->cmn.rd_func = &modem_hal_ops;
-	return 0;
-}
+	int close(radio_context *ctx, radio_type type) override
+	{
+		return modem_hal_close(ctx, type);
+	}
+
+	void eventLoop(radio_context *ctx) override
+	{
+		modem_events(ctx);
+	}
+
+	int getHalVersion(char *version) override
+	{
+		return modem_hal_get_hal_version(version);
+	}
+
+	int connect(radio_context *ctx) override
+	{
+		return modem_hal_connect(ctx);
+	}
+
+	int getRssi(radio_context *ctx, int radio_index) override
+	{
+		return modem_hal_get_rssi(ctx, radio_index);
+	}
+};
 
 struct radio_context *modem_hal_attach() {
 	std::unique_ptr<radio_context> ctx = std::make_unique<radio_context>();
@@ -979,7 +975,7 @@ struct radio_context *modem_hal_attach() {
 	ctx->type = RADIO_MODEM;
 	ctx->cmn.type = RADIO_MODEM;
 	ctx->modem_private = std::move(sc);
-	ctx->cmn.rd_func = &modem_hal_ops;
+	ctx->hal = std::make_unique<ModemHalImpl>();
 	hal_info(HAL_DBG_MODEM, "Modem HAL attach completed\n");
 
 	ret = pipe(modem_fds);
