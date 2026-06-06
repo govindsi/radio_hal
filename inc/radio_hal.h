@@ -1,8 +1,6 @@
 #ifndef __RADIO_HAL_H__
 #define __RADIO_HAL_H__
 
-#include <sys/msg.h>
-
 #ifdef __cplusplus
 #include <array>
 #include <memory>
@@ -133,7 +131,7 @@ struct radio_context;
 
 // structure for message queue and messaging
 struct radio_hal_msg_buffer {
-	long mtype;  // as receiver 0x80000000 or'ed with radio_type
+	long mtype;
 	enum radio_type sender;
 	int event;
 	char mtext[100];
