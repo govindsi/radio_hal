@@ -89,7 +89,13 @@ OBJ+=$(SRC_DIR)/$(CMN_SRC_DIR)/radio_hal_yaml.o \
 				$(SRC_DIR)/$(WIFI_HAL_DIR)/$(WPA_CTL_DIR)/os_unix.o \
 				$(SRC_DIR)/$(WIFI_HAL_DIR)/$(WPA_CTL_DIR)/wpa_ctrl.o \
 				$(SRC_DIR)/$(WIFI_HAL_DIR)/wifi_stats.o \
+				$(SRC_DIR)/$(WIFI_HAL_DIR)/wifi_nl80211.o \
+				$(SRC_DIR)/$(WIFI_HAL_DIR)/wifi_wpa.o \
+				$(SRC_DIR)/$(WIFI_HAL_DIR)/wifi_events.o \
 				$(SRC_DIR)/$(WIFI_HAL_DIR)/wifi_hal_main.o \
+				$(SRC_DIR)/$(MODEM_HAL_DIR)/modem_device.o \
+				$(SRC_DIR)/$(MODEM_HAL_DIR)/modem_connect.o \
+				$(SRC_DIR)/$(MODEM_HAL_DIR)/modem_events.o \
 				$(SRC_DIR)/$(MODEM_HAL_DIR)/modem_hal_main.o \
 				$(SRC_DIR)/$(MODEM_HAL_DIR)/$(AT_CTL_DIR)/at_tok.o \
 				$(SRC_DIR)/$(MODEM_HAL_DIR)/$(AT_CTL_DIR)/atchannel.o \
