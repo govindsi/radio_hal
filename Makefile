@@ -98,6 +98,11 @@ ${ALL}: libradio_hal.so
 $(UNIT_TEST_BIN): test/test_unit.o libradio_hal.so
 	$(CXX) -o $@ $(CXXFLAGS) $^ -L. -lradio_hal $(LDFLAGS) -pthread
 
+test: $(UNIT_TEST_BIN)
+	LD_LIBRARY_PATH=.:$$LD_LIBRARY_PATH ./$(UNIT_TEST_BIN)
+
+check: all test
+
 install:
 	cp -a -f ${ALL} $(INSTALL_ROOT)/usr/bin/
 	cp -a -f libradio_hal.so $(INSTALL_ROOT)/usr/lib/
