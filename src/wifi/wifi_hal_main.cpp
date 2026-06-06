@@ -17,6 +17,7 @@
 #include <net/if.h>
 #include "debug.h"
 #include "radio_hal.h"
+#include "iradio_hal.hpp"
 #include "radio_hal_yaml.h"
 #include "wifi_hal.h"
 
@@ -1623,45 +1624,41 @@ static wifi_SystemEvent wifi_hal_map_wpa_event_to_state(char *event, int len) {
 }
 
 static wifi_state connected_handler(struct radio_context *ctx, int index) {
-    struct radio_generic_func *radio_ops;
-    radio_ops = ctx->cmn.rd_func;
+	IWifiHal *wifi = radio_wifi_hal(ctx);
 
-    hal_info(HAL_DBG_WIFI, "RSSI:%d dbm\n", (int8_t)radio_ops->radio_get_rssi(ctx, index));
-    return CONNECTED_STATE;
+	hal_info(HAL_DBG_WIFI, "RSSI:%d dbm\n", (int8_t)wifi->getRssi(ctx, index));
+	return CONNECTED_STATE;
 }
 
 static wifi_state disconnected_handler(struct radio_context *ctx, int index) {
-	struct radio_generic_func *radio_ops;
+	IWifiHal *wifi = radio_wifi_hal(ctx);
 	char scan_results[4096] = {0};
 
-	radio_ops = ctx->cmn.rd_func;
-
 	/* for test purposes */
-	hal_info(HAL_DBG_WIFI, "RSSI:%d dbm\n", (int8_t)radio_ops->radio_get_rssi(ctx, index));
-	radio_ops->radio_get_scan_results(ctx, scan_results, index);
+	hal_info(HAL_DBG_WIFI, "RSSI:%d dbm\n", (int8_t)wifi->getRssi(ctx, index));
+	wifi->getScanResults(ctx, scan_results, index);
 	hal_info(HAL_DBG_WIFI, "SCAN RESULTS %s\n", scan_results);
 
     return DISCONNECTED_STATE;
 }
 
 static wifi_state init_handler(struct radio_context *ctx, int index) {
-	struct radio_generic_func *radio_ops;
+	IWifiHal *wifi = radio_wifi_hal(ctx);
 	struct wifi_config *config;
 	struct wifi_softc *sc = radio_wifi_softc(ctx);
 
 	config = radio_wifi_config(ctx, index);
-	radio_ops = ctx->cmn.rd_func;
 
 	if(wifi_debugfs_init(sc, index) != 0) {
 		hal_err(HAL_DBG_WIFI, "debugfs initialisation failed!\n");
 	}
 
 	if (strncmp(config->mode, "ap", 2) == 0) {
-		radio_ops->radio_create_ap(ctx, index);
+		wifi->createAp(ctx, index);
 	} else 	if (strncmp(config->mode, "sta", 3) == 0) {
-		radio_ops->radio_connect_ap(ctx, index);
+		wifi->connectAp(ctx, index);
 	} else if (strncmp(config->mode, "mesh", 4) == 0) {
-		radio_ops->radio_join_mesh(ctx, index);
+		wifi->joinMesh(ctx, index);
 	} else {
 		return UNKNOWN_STATE;
 	}
@@ -1793,42 +1790,88 @@ static int wifi_hal_get_no_of_radio(struct radio_context *ctx, unsigned long *no
 	return 0;
 }
 
-static struct radio_generic_func wifi_hal_ops = {
-	.open = wifi_hal_open,
-	.close = wifi_hal_close,
-	.radio_get_hal_version = wifi_hal_get_hal_version,
-	.radio_initialize = nullptr,
-	.radio_wait_for_driver_ready = nullptr,
-	.radio_cleanup = nullptr,
-	.radio_event_loop = wifi_events,
-	.radio_create_config = nullptr,
-	.radio_enable = nullptr,
-	.get_no_of_radio = wifi_hal_get_no_of_radio,
-	.radio_get_iface_name = wifi_hal_get_iface_name,
-	.radio_get_supported_freq_band = nullptr,
-	.radio_get_status = nullptr,
-	.radio_get_feature_status = nullptr,
-	.radio_get_supported_channels = nullptr,
-	.radio_get_operating_channel = nullptr,
-	.radio_get_mac_address = wifi_hal_get_mac_addr,
-	.radio_get_rssi = wifi_hal_get_rssi,
-	.radio_get_txrate = wifi_hal_get_txrate,
-	.radio_get_rxrate = wifi_hal_get_rxrate,
-	.radio_get_scan_results = wifi_hal_get_scan_results,
-	.radio_connect_ap = wifi_hal_connect_ap,
-	.radio_create_ap = wifi_hal_create_ap,
-	.radio_join_mesh = wifi_hal_join_mesh,
-	.radio_connect = nullptr, //modem interface
-	.radio_get_fw_stats = wifi_hal_get_fw_stats,
-	.radio_capture_spectral_data = wifi_hal_capture_spectral_scan,
+class WifiHalImpl : public IWifiHal {
+public:
+	int open(radio_context *ctx, radio_type type) override
+	{
+		return wifi_hal_open(ctx, type);
+	}
+
+	int close(radio_context *ctx, radio_type type) override
+	{
+		return wifi_hal_close(ctx, type);
+	}
+
+	void eventLoop(radio_context *ctx) override
+	{
+		wifi_events(ctx);
+	}
+
+	int getHalVersion(char *version) override
+	{
+		return wifi_hal_get_hal_version(version);
+	}
+
+	int getNoOfRadio(radio_context *ctx, unsigned long *no, radio_type type) override
+	{
+		return wifi_hal_get_no_of_radio(ctx, no, type);
+	}
+
+	int getIfaceName(radio_context *ctx, char *name, int radio_index) override
+	{
+		return wifi_hal_get_iface_name(ctx, name, radio_index);
+	}
+
+	int getMacAddress(radio_context *ctx, char *mac_addr, int radio_index) override
+	{
+		return wifi_hal_get_mac_addr(ctx, mac_addr, radio_index);
+	}
+
+	int getRssi(radio_context *ctx, int radio_index) override
+	{
+		return wifi_hal_get_rssi(ctx, radio_index);
+	}
+
+	int getTxRate(radio_context *ctx, int radio_index) override
+	{
+		return wifi_hal_get_txrate(ctx, radio_index);
+	}
+
+	int getRxRate(radio_context *ctx, int radio_index) override
+	{
+		return wifi_hal_get_rxrate(ctx, radio_index);
+	}
+
+	int getScanResults(radio_context *ctx, char *results, int index) override
+	{
+		return wifi_hal_get_scan_results(ctx, results, index);
+	}
+
+	int connectAp(radio_context *ctx, int index) override
+	{
+		return wifi_hal_connect_ap(ctx, index);
+	}
+
+	int createAp(radio_context *ctx, int index) override
+	{
+		return wifi_hal_create_ap(ctx, index);
+	}
+
+	int joinMesh(radio_context *ctx, int index) override
+	{
+		return wifi_hal_join_mesh(ctx, index);
+	}
+
+	int getFwStats(radio_context *ctx, char *buf, int buf_size, int radio_index) override
+	{
+		return wifi_hal_get_fw_stats(ctx, buf, buf_size, radio_index);
+	}
+
+	int captureSpectralData(radio_context *ctx, int radio_index) override
+	{
+		return wifi_hal_capture_spectral_scan(ctx, radio_index);
+	}
 };
-
-__attribute__((unused)) int wifi_hal_register_ops(struct radio_context *ctx)
-{
-	ctx->cmn.rd_func = &wifi_hal_ops;
-
-	return 0;
-}
 
 struct radio_context*  wifi_hal_attach()
 {
@@ -1860,7 +1903,7 @@ struct radio_context*  wifi_hal_attach()
 	}
 
 	ctx->wifi_private = std::move(sc);
-	ctx->cmn.rd_func = &wifi_hal_ops;
+	ctx->hal = std::make_unique<WifiHalImpl>();
 	hal_info(HAL_DBG_WIFI, "WiFi HAL attach completed\n");
 
 	return ctx.release();
