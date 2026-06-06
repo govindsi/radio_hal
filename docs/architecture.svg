@@ -37,8 +37,8 @@
   <rect x="380" y="188" width="130" height="28" class="box" fill="#fff"/>
   <text x="445" y="206" text-anchor="middle" class="text">radio_hal_msg</text>
   <rect x="530" y="188" width="160" height="28" class="box" fill="#fff"/>
-  <text x="610" y="206" text-anchor="middle" class="text">radio_generic_func</text>
-  <text x="80" y="238" class="small">Factory dispatch, config parsing, SysV IPC, shared vtable API</text>
+  <text x="610" y="206" text-anchor="middle" class="text">IRadioHal</text>
+  <text x="80" y="238" class="small">Factory dispatch, config parsing, SysV IPC, C++ HAL interfaces</text>
 
   <line x1="300" y1="250" x2="300" y2="278" class="arrow"/>
   <line x1="620" y1="250" x2="620" y2="278" class="arrow"/>
@@ -50,7 +50,7 @@
   <text x="155" y="336" text-anchor="middle" class="text">State machine</text>
   <rect x="250" y="318" width="150" height="28" class="box" fill="#fff"/>
   <text x="325" y="336" text-anchor="middle" class="text">wifi_stats</text>
-  <text x="80" y="368" class="small">Per-radio events: INIT í IF_UP í CONNECTED</text>
+  <text x="80" y="368" class="small">Per-radio events: INIT ù IF_UP ù CONNECTED</text>
   <text x="80" y="386" class="small">Modes: mesh, AP, STA</text>
 
   <rect x="480" y="280" width="400" height="130" class="box" fill="#fff5f5"/>
@@ -74,7 +74,7 @@
   <text x="250" y="495" text-anchor="middle" class="text">wpa_supplicant</text>
   <rect x="320" y="478" width="90" height="26" class="box" fill="#fff"/>
   <text x="365" y="495" text-anchor="middle" class="text">debugfs</text>
-  <text x="70" y="525" class="small">libnl-genl ∑ wpa_ctrl (vendored C)</text>
+  <text x="70" y="525" class="small">libnl-genl ù wpa_ctrl (vendored C)</text>
   <text x="70" y="543" class="small">ath9k / ath10k / ath11k / brcmfmac driver stats</text>
   <text x="70" y="571" class="small">/var/run/wpa_supplicant, /sys/kernel/debug/</text>
 
@@ -86,7 +86,7 @@
   <text x="680" y="495" text-anchor="middle" class="text">qmicli</text>
   <rect x="740" y="478" width="110" height="26" class="box" fill="#fff"/>
   <text x="795" y="495" text-anchor="middle" class="text">cdc-wdm</text>
-  <text x="520" y="525" class="small">atchannel (vendored C) ∑ /dev/ttyUSB*</text>
+  <text x="520" y="525" class="small">atchannel (vendored C) ù /dev/ttyUSB*</text>
   <text x="520" y="543" class="small">Quectel EG25 QMI via libqmi-utils</text>
   <text x="520" y="571" class="small">/sys/class/usbmisc/</text>
 
