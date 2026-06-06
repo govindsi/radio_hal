@@ -18,6 +18,7 @@
 #include "debug.h"
 #include "radio_hal.h"
 #include "iradio_hal.hpp"
+#include "platform/platform_services.hpp"
 #include "radio_hal_yaml.h"
 #include "wifi_hal.h"
 
@@ -28,9 +29,6 @@
 
 #define WIFI_RADIO_HAL_MAJOR_VERSION 1
 #define WIFI_RADIO_HAL_MINOR_VERSION 0
-
-#define WIFI_HAL_WPA_SOCK_PATH (const char *) "/var/run/wpa_supplicant/"
-#define WPA_SUPPLICANT_DEFAULT_CONFIG (const char *)"/tmp/wpa_supplicant.conf"
 
 #define CMD_BUFFER_SIZE sizeof(char) * 2048
 #define MAC_ADDRESS_LENGTH sizeof(char) * 18 // aa:bb:cc:dd:ee:ff + NULL terminator
@@ -70,6 +68,21 @@ void wifi_hal_mac_addr_n2a(char *mac_addr, unsigned char *arg)
 	}
 }
 
+static const char *wifi_wpa_ctrl_dir(const wifi_softc *sc)
+{
+	if (sc && sc->platform_svc)
+		return sc->platform_svc->config.wpa_ctrl_dir;
+	return "/var/run/wpa_supplicant/";
+}
+
+static const platform::Config &wifi_platform_config(const wifi_softc *sc)
+{
+	static const platform::Config default_config;
+	if (sc && sc->platform_svc)
+		return sc->platform_svc->config;
+	return default_config;
+}
+
 static void replace_line_change(char *buf, size_t size) {
 	int len;
 
@@ -79,45 +92,14 @@ static void replace_line_change(char *buf, size_t size) {
 	}
 }
 
-int wifi_hal_run_sys_cmd(char *cmd, char *resp_buf, int resp_size)
+int wifi_hal_run_sys_cmd(struct radio_context *ctx, char *cmd, char *resp_buf, int resp_size)
 {
-	FILE *f;
-	char *buf = resp_buf;
-	int size=resp_size, resp_buf_bytes;
-
-
-	if((f = popen(cmd, "r")) == nullptr) {
-		hal_err(HAL_DBG_WIFI, "popen %s error\n", cmd);
+	platform::IShellCommand *shell = nullptr;
+	if (ctx && ctx->platform)
+		shell = ctx->platform->shell.get();
+	if (!shell)
 		return -1;
-	}
-
-	while(!feof(f))
-	{
-		*buf = 0;
-		if(size>=128) {
-			resp_buf_bytes=128;
-		} else {
-			resp_buf_bytes=size-1;
-		}
-
-		char *ret = fgets(buf,resp_buf_bytes,f);
-		int readbytes = (int)strlen(buf);
-		if (!readbytes || ret == nullptr)
-			break;
-
-		size -= readbytes;
-		buf += readbytes;
-
-	}
-	pclose(f);
-	resp_buf[resp_size-1]=0;
-
-	if (DEBUG) {
-		replace_line_change(resp_buf,resp_size);
-		hal_debug(HAL_DBG_WIFI, "sys cmd:%s resp:%s\n", cmd, resp_buf);
-	}
-
-	return 0;
+	return shell->run(cmd, resp_buf, resp_size);
 }
 
 int wifi_hal_channel_to_frequency(int chan, enum nl80211_band band)
@@ -787,7 +769,7 @@ static int wifi_hal_wpa_mesh_attach(struct wifi_softc *sc, int index)
 	char sock_path[SOCKET_PATH_LENGTH] = {0};
 	int len = 0;
 
-	len += snprintf(sock_path, SOCKET_PATH_LENGTH, "%s", WIFI_HAL_WPA_SOCK_PATH);
+	len += snprintf(sock_path, SOCKET_PATH_LENGTH, "%s", wifi_wpa_ctrl_dir(sc));
 	snprintf(sock_path + len, SOCKET_PATH_LENGTH - len, "%s",
 		 (const char *)(sc->nl_ctx.ifname[index]));
 
@@ -809,7 +791,7 @@ static int wifi_hal_wpa_attach(struct wifi_softc *sc, int index)
 	/* Initialise even not used */
 	ctx->mesh_ctrl = (wpa_ctrl *) nullptr;
 
-	len += snprintf(sock_path, SOCKET_PATH_LENGTH, WIFI_HAL_WPA_SOCK_PATH);
+	len += snprintf(sock_path, SOCKET_PATH_LENGTH, "%s", wifi_wpa_ctrl_dir(sc));
 	len += snprintf(sock_path + len, SOCKET_PATH_LENGTH - len, "%s",
 			(const char *)(sc->nl_ctx.ifname[index]));
 	ctx->ctrl = wpa_ctrl_open2(sock_path, client_socket_dir[index]);
@@ -845,16 +827,16 @@ static void wifi_hal_wpa_dettach(struct wifi_softc *sc, int index)
 	wpa_ctrl_close(ctx->mesh_ctrl);
 }
 
-int create_default_wpa_config()
+static int create_default_wpa_config(const platform::Config &config)
 {
 	FILE *fd;
 
-	fd = fopen(WPA_SUPPLICANT_DEFAULT_CONFIG, "w");
+	fd = fopen(config.wpa_conf_path, "w");
 	if (!fd) {
 		return -ENOMEM;
 	}
 
-	fprintf(fd, "ctrl_interface=DIR=/var/run/wpa_supplicant\n");
+	fprintf(fd, "ctrl_interface=DIR=%s\n", config.wpa_ctrl_interface_dir);
 	fclose(fd);
 
 	return 0;
@@ -869,8 +851,9 @@ static int wifi_hal_start_wpa_dummy_config(struct radio_context *ctx, int radio_
 	int len = sizeof(resp_buf) - 1;
 
 	struct wifi_softc *sc = radio_wifi_softc(ctx);
+	const platform::Config &config = wifi_platform_config(sc);
 
-	ret = create_default_wpa_config();
+	ret = create_default_wpa_config(config);
 	if (ret) {
 		hal_err(HAL_DBG_WIFI, "failed to create default wpa configuration\n");
 		return -1;
@@ -878,7 +861,7 @@ static int wifi_hal_start_wpa_dummy_config(struct radio_context *ctx, int radio_
 
 #if 0
 	asprintf(&cmd_buf, (const char*) "iw dev %s del 2>/dev/null", MESH_NAME);
-	ret = wifi_hal_run_sys_cmd(cmd_buf, resp_buf, len);
+	ret = wifi_hal_run_sys_cmd(ctx, cmd_buf, resp_buf, len);
 	if (ret) {
 		hal_warn(HAL_DBG_WIFI, "failed to delete stale mesh interface\n");
 	}
@@ -887,9 +870,10 @@ static int wifi_hal_start_wpa_dummy_config(struct radio_context *ctx, int radio_
 
 	for (int i=0; i < sc->radio_amount; i++) {
 
-		str_len = asprintf(&cmd_buf, (const char*) "rm /var/run/wpa_supplicant/%s 2>/dev/null", sc->nl_ctx.ifname[i]);
+		str_len = asprintf(&cmd_buf, (const char*) "rm %s%s 2>/dev/null",
+				   config.wpa_ctrl_dir, sc->nl_ctx.ifname[i]);
 		if (str_len)
-			ret = wifi_hal_run_sys_cmd(cmd_buf, resp_buf, len);
+			ret = wifi_hal_run_sys_cmd(ctx, cmd_buf, resp_buf, len);
 		else
 			return -1;
 
@@ -899,10 +883,11 @@ static int wifi_hal_start_wpa_dummy_config(struct radio_context *ctx, int radio_
 		free(cmd_buf);
 
 		str_len = asprintf(&cmd_buf,
-						(const char*) "wpa_supplicant -dd -Dnl80211 -B -i%s -c%s -f /tmp/wpa_default.log ",
-						 sc->nl_ctx.ifname[i], WPA_SUPPLICANT_DEFAULT_CONFIG);
+						(const char*) "wpa_supplicant -dd -Dnl80211 -B -i%s -c%s -f %s ",
+						 sc->nl_ctx.ifname[i], config.wpa_conf_path,
+						 config.wpa_log_path);
 		if (str_len)
-			ret = wifi_hal_run_sys_cmd(cmd_buf, resp_buf, len);
+			ret = wifi_hal_run_sys_cmd(ctx, cmd_buf, resp_buf, len);
 		else
 			return -1;
 
@@ -973,7 +958,7 @@ static int wifi_hal_send_wpa_command(struct wpa_ctrl_ctx *ctx, int index, const 
 	int ret;
 
 	if (!ctx[index].monitor) {
-		hal_err(HAL_DBG_WIFI, "ctrl socket not connected '%s' and cmd drooped:%s\n", WIFI_HAL_WPA_SOCK_PATH, cmd);
+		hal_err(HAL_DBG_WIFI, "ctrl socket not connected and cmd dropped:%s\n", cmd);
 		return -1;
 	}
 
@@ -1005,7 +990,7 @@ static int wifi_hal_send_wpa_mesh_command(struct wpa_ctrl_ctx *ctx, int index, c
 
 	if (cmd) {
 		if (!ctx[index].mesh_ctrl) {
-			hal_err(HAL_DBG_WIFI, "ctrl socket not connected '%s' and cmd dropped:%s\n", WIFI_HAL_WPA_SOCK_PATH, cmd);
+			hal_err(HAL_DBG_WIFI, "mesh ctrl socket not connected and cmd dropped:%s\n", cmd);
 			return -1;
 		}
 		ret = wpa_ctrl_request(ctx[index].mesh_ctrl, cmd, strlen(cmd), resp, (size_t *) resp_size, nullptr);
@@ -1464,7 +1449,7 @@ static int wifi_hal_ctrl_recv(struct wifi_softc *sc, int *index, char *reply, si
 
 	for (i=0; i < WIFI_RADIO_MAX; i++) {
 		if (!ctx[i].ctrl) {
-			hal_err(HAL_DBG_WIFI, "ctrl socket not opened '%s'\n", WIFI_HAL_WPA_SOCK_PATH);
+			hal_err(HAL_DBG_WIFI, "ctrl socket not opened for radio %d\n", i);
 			return -1;
 		}
 	}
@@ -1882,6 +1867,8 @@ struct radio_context*  wifi_hal_attach()
 
 	ctx->type = RADIO_WIFI;
 	ctx->cmn.type = RADIO_WIFI;
+	ctx->platform = platform::create_services();
+	sc_ptr->platform_svc = ctx->platform.get();
 
 	for (int i = 0; i < WIFI_RADIO_MAX; i++) {
 		sc_ptr->nl_ctx.ifname[i][0] = '\0';
