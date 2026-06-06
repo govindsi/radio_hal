@@ -7,6 +7,7 @@
 #include "radio_hal.h"
 #include "iradio_hal.hpp"
 #include "platform/platform_services.hpp"
+#include "state_machine.hpp"
 #include "modem_hal.h"
 #include "at/atchannel.h"
 #include "at/at_tok.h"
@@ -821,14 +822,18 @@ static modem_state init_handler(struct radio_context *ctx, struct radio_hal_msg_
 	return MODEM_IF_UP_STATE;
 }
 
-//wifi state machine definition
-static modem_StateMachine modem_sStateMachine[] =
-		{       // from                  // event trigger        // event handler
-			{MODEM_INIT_STATE,        MODEM_STARTUP_EVENT,      init_handler},
-			{MODEM_IF_UP_STATE, MODEM_REGISTRATION_EVENT, registration_handler},
-			{MODEM_IF_UP_STATE,  MODEM_REGISTRATION_EVENT, registration_handler},
-			{MODEM_UNKNOWN_STATE,          MODEM_NO_EVENT,           nullptr} // Don't remove this line
-		};
+using ModemStateMachine = StateMachine<modem_state, modem_SystemEvent, modemEventHandler>;
+
+static ModemStateMachine &modem_state_machine()
+{
+	static ModemStateMachine machine = [] {
+		ModemStateMachine sm;
+		sm.on(MODEM_INIT_STATE, MODEM_STARTUP_EVENT, init_handler);
+		sm.on(MODEM_IF_UP_STATE, MODEM_REGISTRATION_EVENT, registration_handler);
+		return sm;
+	}();
+	return machine;
+}
 
 static void modem_events(struct radio_context *ctx) {
 	bool loop = true;
@@ -856,18 +861,7 @@ static void modem_events(struct radio_context *ctx) {
 		hal_info(HAL_DBG_MODEM, "eNewEvent: %d (size %ld)\n", NewEvent, size);
 
 		if ((sc->state < MODEM_LAST_STATE) && (NewEvent < MODEM_LAST_EVENT)) {
-			int i = 0;
-			// search from StateMachine
-			while (modem_sStateMachine[i].StateMachineEventHandler != nullptr) {
-				if ((modem_sStateMachine[i].StateMachineEvent == NewEvent) &&   // is supported event in StateMachine
-				    (modem_sStateMachine[i].StateMachine == sc->state)) {       // state transition is defined
-					break;
-				}
-				i++;
-			}
-			if (modem_sStateMachine[i].StateMachineEventHandler != nullptr)
-				sc->state = (*modem_sStateMachine[i].StateMachineEventHandler)(ctx, &modem_msg_buffer);
-			else
+			if (!modem_state_machine().dispatch(sc->state, NewEvent, ctx, &modem_msg_buffer))
 				hal_warn(HAL_DBG_MODEM, "Not defined state state!!  %d\n", NewEvent);
 
 		} else {

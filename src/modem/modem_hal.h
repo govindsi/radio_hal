@@ -28,13 +28,6 @@ enum modem_state {
 //typedef of function pointer
 typedef modem_state (*modemEventHandler)(struct radio_context *ctx, struct radio_hal_msg_buffer *msg);
 
-//structure of state and event with event handler
-typedef struct {
-	modem_state StateMachine;
-	modem_SystemEvent StateMachineEvent;
-	modemEventHandler StateMachineEventHandler;
-} modem_StateMachine;
-
 namespace platform {
 struct Services;
 }
