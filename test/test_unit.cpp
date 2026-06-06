@@ -5,6 +5,7 @@
 
 #include "radio_hal.h"
 #include "radio_hal_yaml.h"
+#include "radio_hal_factory.hpp"
 #include "state_machine.hpp"
 #include "wifi_hal.h"
 
@@ -112,6 +113,15 @@ static int test_attach_unsupported_radios()
 	return 0;
 }
 
+static int test_hal_factory_registry()
+{
+	EXPECT_TRUE(radio_hal_is_registered(RADIO_WIFI));
+	EXPECT_TRUE(radio_hal_is_registered(RADIO_MODEM));
+	EXPECT_TRUE(!radio_hal_is_registered(RADIO_BT));
+	EXPECT_TRUE(!radio_hal_is_registered(RADIO_15_4));
+	return 0;
+}
+
 static int test_state_machine_dispatch()
 {
 	enum class TestState { Idle, Active, Done };
@@ -140,6 +150,7 @@ int main()
 	RUN_TEST(test_yaml_invalid_path);
 	RUN_TEST(test_msg_queue_roundtrip);
 	RUN_TEST(test_attach_unsupported_radios);
+	RUN_TEST(test_hal_factory_registry);
 	RUN_TEST(test_state_machine_dispatch);
 
 	printf("\n%d test(s), %d failure(s)\n", tests_run, tests_failed);
