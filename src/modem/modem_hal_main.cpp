@@ -6,6 +6,7 @@
 #include <sys/ioctl.h>
 #include "radio_hal.h"
 #include "iradio_hal.hpp"
+#include "platform/platform_services.hpp"
 #include "modem_hal.h"
 #include "at/atchannel.h"
 #include "at/at_tok.h"
@@ -147,6 +148,13 @@ static void at_event_handler(const char *s, const char *sms_pdu) {
 		hal_err(HAL_DBG_MODEM, "Ret from write: %d\n", retval);
 }
 
+static platform::IModemBackend *modem_platform_backend(struct modem_softc *sc)
+{
+	if (!sc || !sc->platform_svc || !sc->platform_svc->modem_backend)
+		return nullptr;
+	return sc->platform_svc->modem_backend.get();
+}
+
 static int prepare_cmd_buf(char *buf, size_t len, const char *fmt, ...) {
 	va_list args;
 
@@ -161,72 +169,15 @@ static int prepare_cmd_buf(char *buf, size_t len, const char *fmt, ...) {
 	return 0;
 }
 
-int modem_hal_run_sys_cmd(char *cmd, char *resp_buf, int resp_size) {
-	FILE *f;
-	char *buf = resp_buf;
-	int size = resp_size, resp_buf_bytes, readbytes;
-	char *ret;
-
-	if ((f = popen(cmd, "r")) == nullptr) {
-		hal_err(HAL_DBG_MODEM, "popen %s error\n", cmd);
-		return -1;
-	}
-
-	while (!feof(f)) {
-		*buf = 0;
-		if (size >= 128) {
-			resp_buf_bytes = 128;
-		} else {
-			resp_buf_bytes = size - 1;
-		}
-
-		ret = fgets(buf, resp_buf_bytes, f);
-		readbytes = (int) strlen(buf);
-		if (!readbytes || ret == nullptr)
-			break;
-
-		size -= readbytes;
-		buf += readbytes;
-
-	}
-	pclose(f);
-	resp_buf[resp_size - 1] = 0;
-
-	hal_debug(HAL_DBG_MODEM, "sys cmd:%s resp:%s\n", cmd, resp_buf);
-
-	return 0;
-}
-
-static int modem_hal_get_hal_version(char *version) {
-	snprintf(version, 32, "%d.%d", MODEM_RADIO_HAL_MAJOR_VERSION, MODEM_RADIO_HAL_MINOR_VERSION);
-	return 0;
-}
-
-static int replace_line_change(char *buf, size_t size) {
-	int len;
-
-	len = strnlen(buf, size);
-	if (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\0')) {
-		buf[len - 1] = '\0';
-	} else {
-		hal_err(HAL_DBG_MODEM, "fail to find line change\n");
-		return -1;
-	}
-	return 0;
-}
-
 static int modem_hal_find_modem(struct modem_softc *sc, char *resp_buf, int len) {
-	int ret;
-
-	ret = modem_hal_run_sys_cmd((char *) "ls /sys/class/usbmisc/ |grep cdc", resp_buf, len);
-	if (ret) {
-		hal_err(HAL_DBG_MODEM, "failed to get modem\n");
+	platform::IModemBackend *backend = modem_platform_backend(sc);
+	if (!backend) {
+		hal_err(HAL_DBG_MODEM, "modem platform backend unavailable\n");
 		return -1;
 	}
 
-	ret = replace_line_change(resp_buf, (size_t) len);
-	if (ret < 0) {
-		hal_err(HAL_DBG_MODEM, "fail with modem\n");
+	if (backend->findModemDevice(resp_buf, len) < 0) {
+		hal_err(HAL_DBG_MODEM, "failed to get modem\n");
 		return -1;
 	}
 
@@ -236,23 +187,23 @@ static int modem_hal_find_modem(struct modem_softc *sc, char *resp_buf, int len)
 }
 
 static int modem_hal_find_wwan(struct modem_softc *sc, char *resp_buf, int len) {
-	int ret;
-	char cmd[CMD_BUFFER_SIZE] = {0};
+	platform::IModemBackend *backend = modem_platform_backend(sc);
+	if (!backend) {
+		hal_err(HAL_DBG_MODEM, "modem platform backend unavailable\n");
+		return -1;
+	}
 
-	prepare_cmd_buf(cmd, sizeof(cmd), (const char *) "qmicli --device=/dev/%s --get-wwan-iface", sc->modem);
-	ret = modem_hal_run_sys_cmd(cmd, resp_buf, len);
-	if (ret) {
+	if (backend->getWwanIface(sc->modem, resp_buf, len) < 0) {
 		hal_err(HAL_DBG_MODEM, "failed to get wwan\n");
 		return -1;
 	}
 
-	ret = replace_line_change(resp_buf, (size_t) len);
-	if (ret < 0) {
-		hal_err(HAL_DBG_MODEM, "fail with wwan\n");
-		return -1;
-	}
-
 	hal_info(HAL_DBG_MODEM, "wwan |%s|\n", resp_buf);
+	return 0;
+}
+
+static int modem_hal_get_hal_version(char *version) {
+	snprintf(version, 32, "%d.%d", MODEM_RADIO_HAL_MAJOR_VERSION, MODEM_RADIO_HAL_MINOR_VERSION);
 	return 0;
 }
 
@@ -300,9 +251,9 @@ error:
 
 static int modem_hal_serial_attach(struct modem_softc *sc) {
 	int ret = 0;
-	char cmd_buf[CMD_BUFFER_SIZE] = {0};
 	char resp_buf[RESP_BUFFER_SIZE] = {0};
 	size_t len = sizeof(resp_buf) - 1;
+	platform::IModemBackend *backend = modem_platform_backend(sc);
 	int err;
 
 	err = at_handshake();
@@ -332,9 +283,7 @@ static int modem_hal_serial_attach(struct modem_softc *sc) {
 	}
 	strcpy(sc->wwan, resp_buf);
 
-	prepare_cmd_buf(cmd_buf, sizeof(cmd_buf), (const char *) "echo Y > /sys/class/net/%s/qmi/raw_ip", sc->wwan);
-	ret = modem_hal_run_sys_cmd(cmd_buf, resp_buf, (int) len);
-	if (ret) {
+	if (!backend || backend->setRawIpMode(sc->wwan) < 0) {
 		hal_err(HAL_DBG_MODEM, "Failed to turn on wwan raw_ip mode\n");
 		return -1;
 	}
@@ -662,10 +611,8 @@ error:
 int modem_hal_connect(struct radio_context *ctx) {
 	struct modem_softc *sc = radio_modem_softc(ctx);
 	struct modem_config *config = radio_modem_config(ctx);
+	platform::IModemBackend *backend = modem_platform_backend(sc);
 	int ret = 0;
-	char cmd_buf[CMD_BUFFER_SIZE] = {0};
-	char resp_buf[RESP_BUFFER_SIZE] = {0};
-	size_t len = sizeof(resp_buf) - 1;
 	int pin1_retries = 0;
 	ATResponse *p_response = nullptr;
 
@@ -749,12 +696,7 @@ int modem_hal_connect(struct radio_context *ctx) {
 	}
 
 	/* todo replace with libqmi API */
-	prepare_cmd_buf(cmd_buf, sizeof(cmd_buf),
-					(const char *) "qmicli --device=/dev/%s --device-open-proxy --wds-start-network=\"ip-type=4,apn=%s\" --client-no-release-cid",
-					sc->modem, config->apn);
-	ret = modem_hal_run_sys_cmd(cmd_buf, resp_buf, (int) len);
-
-	if (ret) {
+	if (!backend || backend->startNetwork(sc->modem, config->apn) < 0) {
 		hal_err(HAL_DBG_MODEM, "Failed to connect internet\n");
 		return -1;
 	}
@@ -974,6 +916,8 @@ struct radio_context *modem_hal_attach() {
 
 	ctx->type = RADIO_MODEM;
 	ctx->cmn.type = RADIO_MODEM;
+	ctx->platform = platform::create_services();
+	sc->platform_svc = ctx->platform.get();
 	ctx->modem_private = std::move(sc);
 	ctx->hal = std::make_unique<ModemHalImpl>();
 	hal_info(HAL_DBG_MODEM, "Modem HAL attach completed\n");
