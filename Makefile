@@ -63,6 +63,20 @@ LDFLAGS_LIBS=-lnl-3 -lnl-genl-3 -lyaml
 endif
 LDFLAGS=$(SYSROOT_LIB) $(LDFLAGS_LIBS)
 
+PLATFORM ?= linux
+PLATFORM_DIR = platform
+
+ifeq ($(PLATFORM),stub)
+CXXFLAGS += -DRADIO_HAL_PLATFORM_STUB
+PLATFORM_SRC = $(SRC_DIR)/$(PLATFORM_DIR)/stub/platform_stub.cpp
+else
+PLATFORM_SRC = $(SRC_DIR)/$(PLATFORM_DIR)/linux/shell_linux.cpp \
+		$(SRC_DIR)/$(PLATFORM_DIR)/linux/debugfs_linux.cpp \
+		$(SRC_DIR)/$(PLATFORM_DIR)/linux/modem_backend_linux.cpp
+endif
+PLATFORM_SRC += $(SRC_DIR)/$(PLATFORM_DIR)/platform_factory.cpp
+PLATFORM_OBJ = $(PLATFORM_SRC:.cpp=.o)
+
 ifeq ($(RADIO_HAL_UNIT_TEST),1)
 OBJ=$(SRC_DIR)/$(CMN_SRC_DIR)/radio_hal_main.o
 else
@@ -80,6 +94,7 @@ OBJ+=$(SRC_DIR)/$(CMN_SRC_DIR)/radio_hal_yaml.o \
 				$(SRC_DIR)/$(MODEM_HAL_DIR)/$(AT_CTL_DIR)/at_tok.o \
 				$(SRC_DIR)/$(MODEM_HAL_DIR)/$(AT_CTL_DIR)/atchannel.o \
 				$(SRC_DIR)/$(MODEM_HAL_DIR)/$(AT_CTL_DIR)/misc.o \
+				$(PLATFORM_OBJ) \
 
 %.o: %.cpp
 	$(CXX) -c -fPIC  $(CXXFLAGS) ${COPTS} $< -o $@
@@ -108,7 +123,7 @@ install:
 	cp -a -f libradio_hal.so $(INSTALL_ROOT)/usr/lib/
 
 clean:
-	rm -frv *.so $(OBJ) $(OBJ:.o=.d) test/test_unit.o test/test_unit.d \
+	rm -frv *.so $(OBJ) $(OBJ:.o=.d) $(PLATFORM_OBJ:.o=.d) test/test_unit.o test/test_unit.d \
 		${ALL} ${UNIT_TEST_BIN} radio_hal_daemon radio_manager
 
 rebuild:
