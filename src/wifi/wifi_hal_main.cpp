@@ -4,6 +4,7 @@
 #include <memory>
 #include "debug.h"
 #include "radio_hal.h"
+#include "radio_hal_factory.hpp"
 #include "iradio_hal.hpp"
 #include "platform/platform_services.hpp"
 #include "wifi_hal.h"
@@ -228,3 +229,16 @@ int wifi_hal_dettach(struct radio_context *ctx)
 	hal_info(HAL_DBG_WIFI, "WiFi HAL detach completed\n");
 	return 0;
 }
+
+namespace {
+
+struct WifiHalRegistrar {
+	WifiHalRegistrar()
+	{
+		radio_hal_register(RADIO_WIFI, {wifi_hal_attach, wifi_hal_dettach});
+	}
+};
+
+WifiHalRegistrar wifi_hal_registrar;
+
+} // namespace
