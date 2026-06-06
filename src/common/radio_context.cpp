@@ -43,3 +43,18 @@ z_config *radio_z_config(radio_context *ctx)
 {
 	return ctx ? ctx->z_cfg.get() : nullptr;
 }
+
+IRadioHal *radio_hal_iface(radio_context *ctx)
+{
+	return ctx ? ctx->hal.get() : nullptr;
+}
+
+IWifiHal *radio_wifi_hal(radio_context *ctx)
+{
+	return dynamic_cast<IWifiHal *>(radio_hal_iface(ctx));
+}
+
+IModemHal *radio_modem_hal(radio_context *ctx)
+{
+	return dynamic_cast<IModemHal *>(radio_hal_iface(ctx));
+}
