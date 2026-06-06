@@ -108,7 +108,8 @@ install:
 	cp -a -f libradio_hal.so $(INSTALL_ROOT)/usr/lib/
 
 clean:
-	rm -frv *.so $(OBJ) $(OBJ:.o=.d) ${ALL} radio_hal_daemon radio_manager
+	rm -frv *.so $(OBJ) $(OBJ:.o=.d) test/test_unit.o test/test_unit.d \
+		${ALL} ${UNIT_TEST_BIN} radio_hal_daemon radio_manager
 
 rebuild:
 	$(MAKE) clean
