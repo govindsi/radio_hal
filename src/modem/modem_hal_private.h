@@ -8,6 +8,8 @@ namespace platform {
 class IModemBackend;
 }
 
+class EventPipe;
+
 #define CMD_BUFFER_SIZE (sizeof(char) * 2048)
 #define RESP_BUFFER_SIZE (sizeof(char) * 2048)
 
@@ -20,7 +22,7 @@ class IModemBackend;
 #define MDM_EVDO        0x08
 #define MDM_LTE         0x10
 
-extern int modem_fds[2];
+extern EventPipe *modem_event_pipe;
 
 platform::IModemBackend *modem_platform_backend(modem_softc *sc);
 int prepare_cmd_buf(char *buf, size_t len, const char *fmt, ...);

@@ -11,6 +11,8 @@
 #include "platform/platform_services.hpp"
 #include "modem_hal.h"
 #include "modem_hal_private.h"
+#include "radio_event.hpp"
+#include "radio_ipc.hpp"
 #include "at/atchannel.h"
 #include "at/at_tok.h"
 #include "at/misc.h"
@@ -18,8 +20,6 @@
 #include "debug.h"
 #include "radio_hal_yaml.h"
 #include "state_machine.hpp"
-
-int modem_fds[2];
 
 static int str_starts(const char *str, const char *start) {
 	return strncmp(str, start, strlen(start)) == 0;
@@ -61,8 +61,7 @@ static int parse_technology_response(const char *response, int *current, int32_t
 static void at_event_handler(const char *s, const char *sms_pdu) {
 	char *line = nullptr, *p;
 	int err;
-	int retval;
-	struct radio_hal_msg_buffer modem_msg_buffer = {0,radio_type(0),0, {0}};
+	RadioEvent modem_msg_buffer = {};
 
 	hal_info(HAL_DBG_MODEM, "at_event_handler: %s %s\n", s, sms_pdu);
 
@@ -128,13 +127,8 @@ static void at_event_handler(const char *s, const char *sms_pdu) {
 		modem_msg_buffer.event = MODEM_NO_EVENT;
 	}
 
-    retval = fcntl(modem_fds[1], F_SETFL, fcntl(modem_fds[1], F_GETFL) | O_NONBLOCK);
-	if (retval)
-		hal_err(HAL_DBG_MODEM, "Ret from fcntl: %d\n", retval);
-
-	retval = write(modem_fds[1], &modem_msg_buffer, sizeof(struct radio_hal_msg_buffer));
-	if (!retval)
-		hal_err(HAL_DBG_MODEM, "Ret from write: %d\n", retval);
+	if (modem_event_pipe)
+		modem_event_pipe->write(modem_msg_buffer);
 }
 
 platform::IModemBackend *modem_platform_backend(struct modem_softc *sc)

@@ -7,6 +7,7 @@
 #include "platform/platform_services.hpp"
 #include "modem_hal.h"
 #include "modem_hal_private.h"
+#include "radio_ipc.hpp"
 
 class ModemHalImpl : public IModemHal {
 public:
@@ -41,6 +42,10 @@ public:
 	}
 };
 
+EventPipe *modem_event_pipe = nullptr;
+
+static std::unique_ptr<EventPipe> modem_event_pipe_storage;
+
 struct radio_context *modem_hal_attach() {
 	std::unique_ptr<radio_context> ctx = std::make_unique<radio_context>();
 	std::unique_ptr<modem_softc> sc = std::make_unique<modem_softc>();
@@ -54,7 +59,9 @@ struct radio_context *modem_hal_attach() {
 	ctx->hal = std::make_unique<ModemHalImpl>();
 	hal_info(HAL_DBG_MODEM, "Modem HAL attach completed\n");
 
-	ret = pipe(modem_fds);
+	modem_event_pipe_storage = std::make_unique<EventPipe>();
+	modem_event_pipe = modem_event_pipe_storage.get();
+	ret = modem_event_pipe->open();
 	if (ret)
 		hal_err(HAL_DBG_MODEM, "Modem communication pipe create\n");
 
@@ -64,6 +71,9 @@ struct radio_context *modem_hal_attach() {
 int modem_hal_detach(struct radio_context *ctx) {
 	if (!ctx)
 		return -1;
+
+	modem_event_pipe = nullptr;
+	modem_event_pipe_storage.reset();
 
 	delete ctx;
 

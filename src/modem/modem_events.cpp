@@ -11,6 +11,8 @@
 #include "platform/platform_services.hpp"
 #include "modem_hal.h"
 #include "modem_hal_private.h"
+#include "radio_event.hpp"
+#include "radio_ipc.hpp"
 #include "at/atchannel.h"
 #include "at/at_tok.h"
 #include "at/misc.h"
@@ -167,7 +169,9 @@ void modem_events(struct radio_context *ctx) {
 		hal_info(HAL_DBG_MODEM, "EventState: %d\n", sc->state);
 
 		if (sc->state != MODEM_INIT_STATE) {
-			size = read(modem_fds[0], &modem_msg_buffer, sizeof(radio_hal_msg_buffer) );
+			if (modem_event_pipe)
+				size = modem_event_pipe->read(
+					reinterpret_cast<RadioEvent &>(modem_msg_buffer));
 			NewEvent = (modem_SystemEvent) modem_msg_buffer.event;
 		}
 
