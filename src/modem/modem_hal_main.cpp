@@ -2,6 +2,7 @@
 #include <unistd.h>
 #include "debug.h"
 #include "radio_hal.h"
+#include "radio_hal_factory.hpp"
 #include "iradio_hal.hpp"
 #include "platform/platform_services.hpp"
 #include "modem_hal.h"
@@ -69,4 +70,17 @@ int modem_hal_detach(struct radio_context *ctx) {
 	hal_info(HAL_DBG_MODEM, "MODEM HAL detach completed\n");
 	return 0;
 }
+
+namespace {
+
+struct ModemHalRegistrar {
+	ModemHalRegistrar()
+	{
+		radio_hal_register(RADIO_MODEM, {modem_hal_attach, modem_hal_detach});
+	}
+};
+
+ModemHalRegistrar modem_hal_registrar;
+
+} // namespace
 
