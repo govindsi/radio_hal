@@ -16,13 +16,13 @@ Radio HAL provides a shared API to the application layer and abstracts:
 | Layer | Components | Role |
 |-------|------------|------|
 | **Application** | `radio_manager`, `radio_hal_daemon` | Load YAML config, start radio event threads, run CLI tests |
-| **Common** | `libradio_hal.so` | Factory attach/detach, YAML parsing, IPC, shared `radio_generic_func` vtable |
+| **Common** | `libradio_hal.so` | Factory attach/detach, YAML parsing, IPC, C++ HAL interfaces |
 | **HAL** | Wi-Fi HAL, Modem HAL | Per-radio state machines, driver-specific logic |
 | **Platform** | NL80211, wpa_supplicant, debugfs, AT, qmicli | Linux kernel and userspace interfaces (vendored C for wpa_ctrl and AT channel) |
 
 ### Design
 
-**Attach and dispatch.** `radio_hal_attach()` selects the HAL implementation by radio type (`RADIO_WIFI`, `RADIO_MODEM`, etc.) and returns a `radio_context` with a function-pointer table (`radio_generic_func`) for all radio operations.
+**Attach and dispatch.** `radio_hal_attach()` selects the HAL implementation by radio type (`RADIO_WIFI`, `RADIO_MODEM`, etc.) and returns a `radio_context` with a typed HAL interface (`IRadioHal`, `IWifiHal`, or `IModemHal`).
 
 **Configuration.** YAML files describe per-radio settings. Wi-Fi accepts multiple space-separated YAML files (one per radio index). See `wifi_example_0.yaml` and `modem_example.yaml`.
 
