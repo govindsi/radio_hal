@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include "debug.h"
 #include "radio_hal.h"
+#include "iradio_hal.hpp"
 #include "wifi_hal.h"
 #include "modem_hal.h"
 #include "radio_hal_yaml.h"
@@ -16,28 +17,24 @@
 static pthread_t s_event_reader[EVENT_THREAD_AMOUNT];
 
 static void *wifi_event_loop(void *arg) {
-	struct radio_context *ctx = (struct radio_context *)arg;
-	struct radio_generic_func *radio_ops = ctx->cmn.rd_func;
+	radio_context *ctx = static_cast<radio_context *>(arg);
+	IRadioHal *hal = radio_hal_iface(ctx);
 
 	hal_info(HAL_DBG_WIFI, "wifi_event_loop started\n");
 
-	// starts event loop handler
-	radio_ops->radio_event_loop(ctx);
-
-	radio_ops->close(ctx, RADIO_WIFI);
+	hal->eventLoop(ctx);
+	hal->close(ctx, RADIO_WIFI);
 	return nullptr;
 }
 
 static void *modem_event_loop(void *arg) {
-	struct radio_context *ctx = (struct radio_context *)arg;
-	struct radio_generic_func *radio_ops = ctx->cmn.rd_func;
+	radio_context *ctx = static_cast<radio_context *>(arg);
+	IRadioHal *hal = radio_hal_iface(ctx);
 
 	hal_info(HAL_DBG_MODEM, "modem_event_loop started\n");
 
-	// starts event loop handler
-	radio_ops->radio_event_loop(ctx);
-
-	radio_ops->close(ctx, RADIO_MODEM);
+	hal->eventLoop(ctx);
+	hal->close(ctx, RADIO_MODEM);
 	return nullptr;
 }
 
@@ -54,15 +51,10 @@ int main(int argc, char *argv[]) {
 	int c, count = 0, ret = 0;
 	const char *short_opt = "w:b:z:m:h";
 	int long_opt_ptr;
-	//wifi
-	struct radio_context *w_ctx = nullptr;
-	struct radio_generic_func *w_radio_ops = nullptr;
-	//modem
-	struct radio_context *m_ctx = nullptr;
-	struct radio_generic_func *m_radio_ops = nullptr;
-	//other
-	struct radio_context *z_ctx = nullptr;
-	struct radio_context *b_ctx = nullptr;
+	radio_context *w_ctx = nullptr;
+	radio_context *m_ctx = nullptr;
+	radio_context *z_ctx = nullptr;
+	radio_context *b_ctx = nullptr;
 
 	struct option long_opt[] =
 			{
@@ -82,11 +74,10 @@ int main(int argc, char *argv[]) {
 		switch (c) {
 			case 'w':
 				w_ctx = radio_hal_attach(RADIO_WIFI);
-				if (!w_ctx || !w_ctx->cmn.rd_func) {
+				if (!w_ctx || !radio_hal_iface(w_ctx)) {
 					hal_err(HAL_DBG_WIFI, "failed to attach Wifi Radio HAL\n");
 					return -1;
-				} else
-					w_radio_ops = w_ctx->cmn.rd_func;
+				}
 
 				for (int i = 0; i < WIFI_RADIO_MAX; i++)
 					w_ctx->wifi_configs[i] = std::make_unique<wifi_config>();
@@ -96,7 +87,7 @@ int main(int argc, char *argv[]) {
 				if (ret < 0)
 					return -1;
 
-				ret = w_radio_ops->open(w_ctx, RADIO_WIFI);
+				ret = radio_hal_iface(w_ctx)->open(w_ctx, RADIO_WIFI);
 				if (ret<0) {
 					return -1;
 				}
@@ -125,11 +116,10 @@ int main(int argc, char *argv[]) {
 				break;
 			case 'm':
 				m_ctx = radio_hal_attach(RADIO_MODEM);
-				if (!m_ctx || !m_ctx->cmn.rd_func) {
-					hal_err(HAL_DBG_MODEM, "failed to attach Wifi Radio HAL\n");
+				if (!m_ctx || !radio_hal_iface(m_ctx)) {
+					hal_err(HAL_DBG_MODEM, "failed to attach Modem Radio HAL\n");
 					return -1;
-				} else
-					m_radio_ops = m_ctx->cmn.rd_func;
+				}
 
 				m_ctx->modem_cfg = std::make_unique<modem_config>();
 				if (optarg)
@@ -137,7 +127,7 @@ int main(int argc, char *argv[]) {
 				if (ret < 0)
 					return -1;
 
-				ret = m_radio_ops->open(m_ctx, RADIO_MODEM);
+				ret = radio_hal_iface(m_ctx)->open(m_ctx, RADIO_MODEM);
 				if (ret < 0)
 					return -1;
 
@@ -159,7 +149,6 @@ int main(int argc, char *argv[]) {
 		}
 	}
 
-	// Keep child threads running
 	for (int i = 0; i < count; i++) {
 		pthread_join(s_event_reader[i], NULL);
 	}
