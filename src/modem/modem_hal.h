@@ -35,7 +35,16 @@ typedef struct {
 	modemEventHandler StateMachineEventHandler;
 } modem_StateMachine;
 
+namespace platform {
+struct Services;
+}
+
 struct modem_softc {
+#ifdef __cplusplus
+	platform::Services *platform_svc;
+#else
+	void *platform_svc;
+#endif
 	int atif;
 	char modem[20];
 	char wwan[20];

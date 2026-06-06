@@ -58,3 +58,14 @@ IModemHal *radio_modem_hal(radio_context *ctx)
 {
 	return dynamic_cast<IModemHal *>(radio_hal_iface(ctx));
 }
+
+platform::Services *radio_platform_services(radio_context *ctx)
+{
+	return ctx ? ctx->platform.get() : nullptr;
+}
+
+const platform::Config &radio_platform_config(radio_context *ctx)
+{
+	static const platform::Config default_config;
+	return ctx && ctx->platform ? ctx->platform->config : default_config;
+}

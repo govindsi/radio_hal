@@ -79,7 +79,16 @@ struct wpa_ctrl_ctx {
 	struct wpa_ctrl *mesh_ctrl;
 };
 
+namespace platform {
+struct Services;
+}
+
 struct wifi_softc {
+#ifdef __cplusplus
+	platform::Services *platform_svc;
+#else
+	void *platform_svc;
+#endif
 	char mac_addr[WIFI_RADIO_MAX][RADIO_MACADDR_SIZE];
 	struct netlink_ctx nl_ctx;
 	struct wpa_ctrl_ctx wpa_ctx[WIFI_RADIO_MAX];

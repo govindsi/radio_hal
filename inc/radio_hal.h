@@ -84,6 +84,7 @@ struct radio_common {
 #ifdef __cplusplus
 
 #include "iradio_hal.hpp"
+#include "platform/platform_services.hpp"
 
 struct wifi_softc;
 struct modem_softc;
@@ -102,6 +103,7 @@ struct radio_context {
 	std::unique_ptr<bt_config> bt_cfg;
 	std::unique_ptr<z_config> z_cfg;
 	std::unique_ptr<IRadioHal> hal;
+	std::unique_ptr<platform::Services> platform;
 
 	radio_context();
 	~radio_context();
@@ -120,6 +122,8 @@ z_config *radio_z_config(radio_context *ctx);
 IRadioHal *radio_hal_iface(radio_context *ctx);
 IWifiHal *radio_wifi_hal(radio_context *ctx);
 IModemHal *radio_modem_hal(radio_context *ctx);
+platform::Services *radio_platform_services(radio_context *ctx);
+const platform::Config &radio_platform_config(radio_context *ctx);
 
 #else
 
