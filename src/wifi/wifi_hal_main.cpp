@@ -20,6 +20,7 @@
 #include "iradio_hal.hpp"
 #include "platform/platform_services.hpp"
 #include "radio_hal_yaml.h"
+#include "state_machine.hpp"
 #include "wifi_hal.h"
 
 #include "wpa_socket/wpa_ctrl.h"
@@ -1671,16 +1672,21 @@ static wifi_state terminate_handler(struct radio_context *ctx, int index) {
 	return SHUTDOWN_STATE;
 }
 
-//wifi state machine definition TODO
-static wifi_StateMachine wifi_asStateMachine[] =
-{    // from          // event trigger    // event handler
-    {INIT_STATE,         STARTUP_EVENT,      init_handler},
-	{IF_INIT_STAGE_1,    STARTUP_STAGE_2_EVENT,init_stage_2_handler},
-	{IF_UP_STATE,        TERMINATE_EVENT,    terminate_handler},
-    {DISCONNECTED_STATE, CONNECTED_EVENT,    disconnected_handler},
-    {CONNECTED_STATE,    DISCONNECTED_EVENT, connected_handler},
-	{UNKNOWN_STATE,      NO_EVENT,           nullptr} // Don't remove this line
-};
+using WifiStateMachine = StateMachine<wifi_state, wifi_SystemEvent, wifiEventHandler>;
+
+static WifiStateMachine &wifi_state_machine()
+{
+	static WifiStateMachine machine = [] {
+		WifiStateMachine sm;
+		sm.on(INIT_STATE, STARTUP_EVENT, init_handler);
+		sm.on(IF_INIT_STAGE_1, STARTUP_STAGE_2_EVENT, init_stage_2_handler);
+		sm.on(IF_UP_STATE, TERMINATE_EVENT, terminate_handler);
+		sm.on(DISCONNECTED_STATE, CONNECTED_EVENT, disconnected_handler);
+		sm.on(CONNECTED_STATE, DISCONNECTED_EVENT, connected_handler);
+		return sm;
+	}();
+	return machine;
+}
 
 static void wifi_events(struct radio_context *ctx)
 {
@@ -1727,19 +1733,7 @@ static void wifi_events(struct radio_context *ctx)
 		}
 
         if ((sc->state[index] < LAST_STATE) && (eNewEvent[index] < LAST_EVENT)) {
-			int i = 0;
-			// search from StateMachine
-			while (wifi_asStateMachine[i].StateMachineEventHandler != nullptr) {
-				if ((wifi_asStateMachine[i].StateMachineEvent == eNewEvent[index]) &&   // is supported event in StateMachine
-					(wifi_asStateMachine[i].StateMachine == sc->state[index])) {        // state transition is defined
-					break;
-				}
-				i++;
-			}
-			if (wifi_asStateMachine[i].StateMachineEventHandler != nullptr) {
-				sc->state[index] = (*wifi_asStateMachine[i].StateMachineEventHandler)(ctx, index); // index from wifi_hal_wait_on_event()
-			}
-			else
+			if (!wifi_state_machine().dispatch(sc->state[index], eNewEvent[index], ctx, index))
 				hal_warn(HAL_DBG_WIFI, "Not defined state state!!  event=%d\n", eNewEvent[index]);
 		} else {
             hal_warn(HAL_DBG_WIFI, "Wifi state machine unknown event!!  event=%d\n", eNewEvent[index]);

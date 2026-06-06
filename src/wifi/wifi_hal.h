@@ -41,13 +41,6 @@ enum wifi_driver_version {
 //typedef of function pointer
 typedef wifi_state (*wifiEventHandler)(struct radio_context *ctx, int index);
 
-//structure of state and event with event handler
-typedef struct {
-	wifi_state StateMachine;
-	wifi_SystemEvent StateMachineEvent;
-	wifiEventHandler StateMachineEventHandler;
-} wifi_StateMachine;
-
 enum radio {
 	WIFI_RADIO_0,
 	WIFI_RADIO_1,   /* Enable this, if you have two wifi cards */
